@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Caja POS PRO - Comandas</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --bg: #f8fafc;
+            --text: #1e293b;
+            --whatsapp: #25D366;
+            --tab: #cbd5e1;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; padding-bottom: 30px; }
+        .container { max-width: 800px; margin: 0 auto; display: grid; gap: 20px; grid-template-columns: 1fr; }
+        @media (min-width: 600px) { .container { grid-template-columns: 1fr 1fr; } }
+
+        .panel { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
+
+        .estado-red { font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .estado-online { background: #dcfce7; color: #166534; }
+        .estado-offline { background: #fee2e2; color: #991b1b; }
+
+        /* Pestañas de pedidos */
+        .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
+        .tab { background: var(--tab); border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .tab.active { background: var(--primary); color: white; }
+        .btn-add-tab { background: var(--success); color: white; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+
+        .input-text { width: 100%; padding: 10px; font-size: 1rem; border-radius: 5px; border: 1px solid #cbd5e1; box-sizing: border-box; margin-bottom: 15px; }
+
+        .grid-productos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-prod { background: var(--primary); color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.1s; line-height: 1.3; }
+        .btn-prod:active { transform: scale(0.95); }
+
+        .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+        .controles { display: flex; gap: 10px; align-items: center; }
+        .btn-ctrl { background: #e2e8f0; border: none; padding: 5px 15px; font-size: 1.2rem; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-ctrl.restar { color: var(--danger); }
+        .btn-ctrl.sumar { color: var(--success); }
+
+        .total-box { font-size: 1.5rem; font-weight: bold; text-align: right; margin: 10px 0; }
+
+        .caja-vuelto { background: #f1f5f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        .input-pago { width: 100%; padding: 10px; font-size: 1.2rem; border-radius: 5px; border: 1px solid #cbd5e1; box-sizing: border-box; margin-top: 5px; }
+
+        .btn-facturar { background: var(--success); color: white; width: 100%; border: none; padding: 15px; border-radius: 8px; font-size: 1.15rem; font-weight: bold; cursor: pointer; }
+        .btn-facturar:disabled { background: #94a3b8; cursor: not-allowed; }
+
+        .btn-cancelar { background: var(--danger); color: white; width: 100%; border: none; padding: 10px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-wa { background: var(--whatsapp); color: white; width: 100%; border: none; padding: 12px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
+
+        #historial { margin-top: 15px; font-size: 0.9rem; }
+        .registro { background: #f1f5f9; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .registro-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
+        .registro-nota { color: #64748b; font-style: italic; font-size: 0.85rem; margin-top: 5px; }
+
+        /* Área oculta para impresión de respaldo en navegador */
+        #ticket-impresion { display: none; font-family: monospace; white-space: pre-wrap; font-size: 12px; }
+        @media print {
+            body * { visibility: hidden; }
+            #ticket-impresion, #ticket-impresion * { visibility: visible; display: block; }
+            #ticket-impresion { position: absolute; left: 0; top: 0; width: 58mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- PANEL 1: CUENTAS Y MENÚ -->
+    <div class="panel">
+        <div id="estado-conexion" class="estado-red estado-offline">
+            <span id="texto-estado">Modo local / Sin nube configurada</span>
+            <button onclick="sincronizarPendientes()" style="border:none; background:#1e293b; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+        </div>
+
+        <h2>Cuentas Abiertas</h2>
+        <div class="tabs-container" id="contenedor-tabs"></div>
+
+        <div id="menu-dinamico"></div>
+    </div>
+
+    <!-- PANEL 2: COBRO -->
+    <div class="panel">
+        <h2>Detalle del Pedido</h2>
+        <div id="carrito-lista"></div>
+        <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
+
+        <label style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
+        <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
+
+        <div class="caja-vuelto">
+            <label style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
+            <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="calcularVuelto()">
+            <div style="margin-top: 10px; font-size: 1.2rem; font-weight: bold; color: var(--text);">
+                Vuelto: <span id="vuelto-cliente" style="color: var(--danger);">$0.00</span>
+            </div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.95rem; font-weight:bold;">
+            <input type="checkbox" id="chk-imprimir" checked> Imprimir comanda automáticamente
+        </label>
+
+        <button class="btn-facturar" id="btn-facturar" onclick="facturar()" disabled>✅ COBRAR E IMPRIMIR COMANDA</button>
+        <button class="btn-cancelar" onclick="cancelarOrden()">🗑 Cancelar este pedido</button>
+    </div>
+</div>
+
+<div class="container" style="margin-top: 20px;">
+    <!-- PANEL 3: REPORTES -->
+    <div class="panel">
+        <h2>Reporte de Ventas</h2>
+        <h3 style="margin: 5px 0; text-align: center; font-size: 1.4rem;">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
+        <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
+
+        <div id="historial"></div>
+        <button onclick="limpiarHistorial()" style="margin-top: 15px; background: var(--danger); color: white; border: none; padding: 8px; border-radius: 5px; width: 100%; cursor:pointer;">Borrar todos los registros</button>
+    </div>
+</div>
+
+<div id="ticket-impresion"></div>
+
+<script>
+    // Cambia esta URL por la de tu backend en la nube cuando lo subas (ej: "https://tu-api.onrender.com")
+    const API_BASE_URL = "";
+    const NOMBRE_NEGOCIO = "PEDIDO DEL PUESTO";
+
+    // Menú real del cliente
+    const CATALOGO = {
+        "Platos": {
+            color: "#2563eb",
+            items: [
+                { nombre: "Pollo hornado Pequeño", precio: 1.25 },
+                { nombre: "Pollo hornado Grande", precio: 1.75 },
+                { nombre: "Cevichifle Pequeño", precio: 1.25 },
+                { nombre: "Cevichifle Grande", precio: 1.75 },
+                { nombre: "Cevichifle de camarón", precio: 2.00 },
+                { nombre: "Arroz con pollo Pequeño", precio: 1.25 },
+                { nombre: "Arroz con pollo Grande", precio: 1.75 }
+            ]
+        },
+        "Bebidas": {
+            color: "#15803d",
+            items: [
+                { nombre: "Gaseosas", precio: 0.50 }
+            ]
+        }
+    };
+
+    // Estado local
+    let baseDeDatosLocal = JSON.parse(localStorage.getItem('bd_ventas_pos')) || [];
+    let colaPendientesNube = JSON.parse(localStorage.getItem('cola_nube_pos')) || [];
+    let ordenesActivas = [{ id: Date.now(), tabName: "Pedido 1", nota: "", items: {} }];
+    let idOrdenActual = ordenesActivas[0].id;
+    let contadorComandaHoy = Number(localStorage.getItem('contador_comanda_pos')) || 0;
+
+    function renderizarCatalogo() {
+        const cont = document.getElementById('menu-dinamico');
+        cont.innerHTML = '';
+
+        Object.entries(CATALOGO).forEach(([categoria, grupo], idx) => {
+            const titulo = document.createElement('h2');
+            titulo.innerText = categoria;
+            if (idx > 0) titulo.style.marginTop = '20px';
+            cont.appendChild(titulo);
+
+            const grid = document.createElement('div');
+            grid.className = 'grid-productos';
+
+            grupo.items.forEach(prod => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-prod';
+                btn.style.background = grupo.color;
+                btn.innerHTML = `${prod.nombre}<br>$${prod.precio.toFixed(2)}`;
+                btn.onclick = () => agregarItem(prod.nombre, prod.precio);
+                grid.appendChild(btn);
+            });
+
+            cont.appendChild(grid);
+        });
+    }
+
+    function actualizarIndicadorRed() {
+        const box = document.getElementById('estado-conexion');
+        const txt = document.getElementById('texto-estado');
+        document.getElementById('cant-pendientes').innerText = colaPendientesNube.length;
+
+        if (!API_BASE_URL) {
+            box.className = 'estado-red estado-offline';
+            txt.innerText = 'Local (sin URL de nube)';
+            return;
+        }
+
+        if (navigator.onLine) {
+            box.className = 'estado-red estado-online';
+            txt.innerText = 'Nube conectada';
+        } else {
+            box.className = 'estado-red estado-offline';
+            txt.innerText = 'Sin internet (guardando local)';
+        }
+    }
+
+    // --- LÓGICA DE MÚLTIPLES PEDIDOS ---
+    function obtenerOrdenActual() {
+        return ordenesActivas.find(o => o.id === idOrdenActual);
+    }
+
+    function crearNuevaOrden() {
+        let nuevoId = Date.now();
+        let numeroPedido = ordenesActivas.length + 1;
+        ordenesActivas.push({ id: nuevoId, tabName: "Pedido " + numeroPedido, nota: "", items: {} });
+        idOrdenActual = nuevoId;
+        actualizarUI();
+    }
+
+    function cambiarOrden(id) {
+        idOrdenActual = id;
+        actualizarUI();
+    }
+
+    function cancelarOrden() {
+        if (ordenesActivas.length === 1) {
+            ordenesActivas[0] = { id: Date.now(), tabName: "Pedido 1", nota: "", items: {} };
+            idOrdenActual = ordenesActivas[0].id;
+        } else {
+            ordenesActivas = ordenesActivas.filter(o => o.id !== idOrdenActual);
+            idOrdenActual = ordenesActivas[0].id;
+        }
+        actualizarUI();
+    }
+
+    function actualizarDatosOrden() {
+        let orden = obtenerOrdenActual();
+        orden.nota = document.getElementById('nota-pedido').value;
+    }
+
+    // --- LÓGICA DEL CARRITO ---
+    function agregarItem(nombre, precio) {
+        let orden = obtenerOrdenActual();
+        if (orden.items[nombre]) orden.items[nombre].cantidad++;
+        else orden.items[nombre] = { precio: precio, cantidad: 1 };
+        actualizarUI();
+    }
+
+    function restarItem(nombre) {
+        let orden = obtenerOrdenActual();
+        if (orden.items[nombre]) {
+            orden.items[nombre].cantidad--;
+            if (orden.items[nombre].cantidad <= 0) delete orden.items[nombre];
+        }
+        actualizarUI();
+    }
+
+    // --- INTERFAZ DE USUARIO ---
+    function renderizarTabs() {
+        const contenedor = document.getElementById('contenedor-tabs');
+        contenedor.innerHTML = '';
+
+        ordenesActivas.forEach(orden => {
+            let btn = document.createElement('button');
+            btn.className = `tab ${orden.id === idOrdenActual ? 'active' : ''}`;
+            btn.innerText = orden.tabName;
+            btn.onclick = () => cambiarOrden(orden.id);
+            contenedor.appendChild(btn);
+        });
+
+        let btnAdd = document.createElement('button');
+        btnAdd.className = 'btn-add-tab';
+        btnAdd.innerText = '+ Nueva';
+        btnAdd.onclick = crearNuevaOrden;
+        contenedor.appendChild(btnAdd);
+    }
+
+    function actualizarUI() {
+        renderizarTabs();
+        let orden = obtenerOrdenActual();
+        document.getElementById('nota-pedido').value = orden.nota;
+
+        const lista = document.getElementById('carrito-lista');
+        let total = 0;
+        lista.innerHTML = '';
+
+        if (Object.keys(orden.items).length === 0) {
+            lista.innerHTML = '<p style="color: #64748b; text-align: center;">No hay productos</p>';
+            document.getElementById('btn-facturar').disabled = true;
+        } else {
+            document.getElementById('btn-facturar').disabled = false;
+            for (let [nombre, datos] of Object.entries(orden.items)) {
+                let subtotal = datos.precio * datos.cantidad;
+                total += subtotal;
+                lista.innerHTML += `
+                    <div class="item-carrito">
+                        <div><strong>${nombre}</strong> (x${datos.cantidad})<br><small>$${subtotal.toFixed(2)}</small></div>
+                        <div class="controles">
+                            <button class="btn-ctrl restar" onclick="restarItem('${nombre}')">-</button>
+                            <span style="font-weight: bold; width: 20px; text-align: center;">${datos.cantidad}</span>
+                            <button class="btn-ctrl sumar" onclick="agregarItem('${nombre}', ${datos.precio})">+</button>
+                        </div>
+                    </div>`;
+            }
+        }
+        document.getElementById('total-precio').innerText = total.toFixed(2);
+        calcularVuelto();
+    }
+
+    function calcularVuelto() {
+        let total = parseFloat(document.getElementById('total-precio').innerText);
+        let pago = parseFloat(document.getElementById('pago-cliente').value) || 0;
+        let vueltoElement = document.getElementById('vuelto-cliente');
+
+        if (pago === 0) {
+            vueltoElement.innerText = "$0.00";
+            vueltoElement.style.color = "var(--danger)";
+            return;
+        }
+
+        let vuelto = pago - total;
+        if (vuelto >= 0 && total > 0) {
+            vueltoElement.innerText = "$" + vuelto.toFixed(2);
+            vueltoElement.style.color = "var(--success)";
+        } else {
+            vueltoElement.innerText = "Falta dinero";
+            vueltoElement.style.color = "var(--danger)";
+        }
+    }
+
+    // --- COMANDA PARA IMPRESORA TÉRMICA EN ANDROID ---
+    function construirTextoComanda(comandaNum, venta) {
+        let lineas = [];
+        lineas.push("================================");
+        lineas.push(`      ${NOMBRE_NEGOCIO}`);
+        lineas.push(`        COMANDA #${comandaNum}`);
+        lineas.push(`  Fecha: ${venta.fecha} ${venta.hora}`);
+        lineas.push("--------------------------------");
+        for (let [nombre, datos] of Object.entries(venta.itemsSnapshot)) {
+            let sub = (datos.precio * datos.cantidad).toFixed(2);
+            lineas.push(`${datos.cantidad}x ${nombre}`);
+            lineas.push(`   $${datos.precio.toFixed(2)} c/u  ->  $${sub}`);
+        }
+        lineas.push("--------------------------------");
+        lineas.push(`TOTAL: $${venta.total.toFixed(2)}`);
+        if (venta.efectivoRecibido > 0) {
+            lineas.push(`EFECTIVO: $${venta.efectivoRecibido.toFixed(2)}`);
+            lineas.push(`VUELTO:   $${venta.vuelto.toFixed(2)}`);
+        }
+        if (venta.nota) {
+            lineas.push(`NOTA: ${venta.nota}`);
+        }
+        lineas.push("================================");
+        lineas.push("\n\n");
+        return lineas.join("\n");
+    }
+
+    function dispararComanda(textoTicket) {
+        const esAndroid = /Android/i.test(navigator.userAgent);
+        if (esAndroid) {
+            const base64 = btoa(unescape(encodeURIComponent(textoTicket)));
+            window.location.href = `rawbt:base64,${base64}`;
+        } else {
+            const area = document.getElementById('ticket-impresion');
+            area.innerText = textoTicket;
+            window.print();
+        }
+    }
+
+    // --- GUARDADO LOCAL + NUBE ---
+    async function enviarVentaNube(ventaPayload) {
+        if (!API_BASE_URL) return null;
+        const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ventaPayload)
+        });
+        if (!resp.ok) throw new Error('Error de red al guardar en nube');
+        return await resp.json();
+    }
+
+    async function sincronizarPendientes() {
+        if (!API_BASE_URL || colaPendientesNube.length === 0) {
+            actualizarIndicadorRed();
+            return;
+        }
+        const restantes = [];
+        for (const item of colaPendientesNube) {
+            try {
+                await enviarVentaNube(item);
+            } catch (e) {
+                restantes.push(item);
+            }
+        }
+        colaPendientesNube = restantes;
+        localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
+        actualizarIndicadorRed();
+    }
+
+    async function facturar() {
+        let orden = obtenerOrdenActual();
+        let total = parseFloat(document.getElementById('total-precio').innerText);
+        let efectivo = parseFloat(document.getElementById('pago-cliente').value) || 0;
+        let vuelto = efectivo > total ? +(efectivo - total).toFixed(2) : 0;
+        let detalles = Object.keys(orden.items).map(k => `${k} (x${orden.items[k].cantidad})`).join(" | ");
+
+        let fechaActual = new Date();
+        let fecha = fechaActual.toLocaleDateString('es-ES');
+        let hora = fechaActual.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+        contadorComandaHoy += 1;
+        localStorage.setItem('contador_comanda_pos', String(contadorComandaHoy));
+
+        const registroVenta = {
+            fecha,
+            hora,
+            comanda: contadorComandaHoy,
+            nota: orden.nota,
+            detalles,
+            total,
+            efectivoRecibido: efectivo,
+            vuelto,
+            itemsSnapshot: JSON.parse(JSON.stringify(orden.items)),
+            sincronizado: false
+        };
+
+        try {
+            const resNube = await enviarVentaNube(registroVenta);
+            if (resNube && resNube.numeroComanda) {
+                registroVenta.comanda = resNube.numeroComanda;
+            }
+            registroVenta.sincronizado = true;
+        } catch (err) {
+            colaPendientesNube.push(registroVenta);
+            localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
+        }
+
+        baseDeDatosLocal.push(registroVenta);
+        localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
+
+        if (document.getElementById('chk-imprimir').checked) {
+            const textoComanda = construirTextoComanda(registroVenta.comanda, registroVenta);
+            dispararComanda(textoComanda);
+        }
+
+        document.getElementById('pago-cliente').value = '';
+        cancelarOrden();
+        renderizarHistorial();
+        actualizarIndicadorRed();
+    }
+
+    function renderizarHistorial() {
+        const divHistorial = document.getElementById('historial');
+        let totalGeneral = 0;
+        divHistorial.innerHTML = '';
+
+        if (baseDeDatosLocal.length === 0) {
+            divHistorial.innerHTML = '<p style="text-align:center; color:#64748b;">No hay ventas registradas.</p>';
+        }
+
+        baseDeDatosLocal.slice().reverse().forEach(venta => {
+            totalGeneral += venta.total;
+            let mostrarNota = venta.nota ? `<div class="registro-nota">📝 ${venta.nota}</div>` : "";
+            let badgeNube = venta.sincronizado ? "☁️" : "📱";
+            divHistorial.innerHTML += `
+                <div class="registro">
+                    <div class="registro-header">
+                        <span>${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.fecha} ${venta.hora}</span>
+                        <span style="color: var(--success);">$${venta.total.toFixed(2)}</span>
+                    </div>
+                    <div style="font-size: 0.9rem; margin-bottom: 3px;">${venta.detalles}</div>
+                    ${mostrarNota}
+                </div>`;
+        });
+
+        document.getElementById('total-dia').innerText = "$" + totalGeneral.toFixed(2);
+    }
+
+    function compartirWhatsApp() {
+        if (baseDeDatosLocal.length === 0) {
+            alert("No hay ventas para enviar.");
+            return;
+        }
+
+        let texto = `*REPORTE DE VENTAS*\n\n`;
+        let totalGeneral = 0;
+
+        baseDeDatosLocal.forEach(v => {
+            let nota = v.nota ? `\n📝 Nota: ${v.nota}` : "";
+            texto += `🕒 ${v.fecha} - ${v.hora}\n`;
+            texto += `- ${v.detalles}${nota}\n`;
+            texto += `💰 $${v.total.toFixed(2)}\n\n`;
+            totalGeneral += v.total;
+        });
+
+        texto += `*TOTAL RECAUDADO: $${totalGeneral.toFixed(2)}*`;
+
+        if (navigator.share) {
+            navigator.share({ title: 'Reporte de Ventas', text: texto }).catch(console.error);
+        } else {
+            let url = "https://wa.me/?text=" + encodeURIComponent(texto);
+            window.open(url, '_blank');
+        }
+    }
+
+    function limpiarHistorial() {
+        if (confirm('¿Seguro que quieres borrar TODOS los registros? Asegúrate de haber enviado el reporte por WhatsApp primero.')) {
+            baseDeDatosLocal = [];
+            contadorComandaHoy = 0;
+            localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
+            localStorage.setItem('contador_comanda_pos', '0');
+            renderizarHistorial();
+        }
+    }
+
+    window.addEventListener('online', () => {
+        actualizarIndicadorRed();
+        sincronizarPendientes();
+    });
+    window.addEventListener('offline', actualizarIndicadorRed);
+
+    // Inicializar app
+    renderizarCatalogo();
+    actualizarUI();
+    renderizarHistorial();
+    actualizarIndicadorRed();
+</script>
+</body>
+</html>
