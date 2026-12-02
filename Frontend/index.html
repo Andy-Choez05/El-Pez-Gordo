@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Caja POS PRO - Comandas</title>
+    <title>El Pez Gordo - Caja POS</title>
     <style>
         :root {
             --primary: #2563eb;
@@ -35,7 +35,7 @@
         .input-text { width: 100%; padding: 10px; font-size: 1rem; border-radius: 5px; border: 1px solid #cbd5e1; box-sizing: border-box; margin-bottom: 15px; }
 
         .grid-productos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .btn-prod { background: var(--primary); color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.1s; line-height: 1.3; }
+        .btn-prod { background: var(--primary); color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: 0.1s; line-height: 1.3; }
         .btn-prod:active { transform: scale(0.95); }
 
         .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
@@ -128,26 +128,46 @@
 <script>
     // Cambia esta URL por la de tu backend en la nube cuando lo subas (ej: "https://tu-api.onrender.com")
     const API_BASE_URL = "";
-    const NOMBRE_NEGOCIO = "PEDIDO DEL PUESTO";
+    const NOMBRE_NEGOCIO = "EL PEZ GORDO";
 
-    // Menú real del cliente
+    // Menú completo de El Pez Gordo
     const CATALOGO = {
+        "Cevichifles": {
+            color: "#0284c7",
+            items: [
+                { nombre: "Cevichifle pescado Pequeño", precio: 1.25 },
+                { nombre: "Cevichifle pescado Grande", precio: 1.75 },
+                { nombre: "Cevichifle camarón", precio: 2.00 },
+                { nombre: "Cevichifle mixto", precio: 2.50 }
+            ]
+        },
+        "Ceviches": {
+            color: "#0369a1",
+            items: [
+                { nombre: "Ceviche pescado Pequeño", precio: 2.00 },
+                { nombre: "Ceviche pescado Grande", precio: 2.50 },
+                { nombre: "Ceviche camarón Pequeño", precio: 2.50 },
+                { nombre: "Ceviche camarón Grande", precio: 3.00 },
+                { nombre: "Ceviche mixto", precio: 3.00 }
+            ]
+        },
         "Platos": {
             color: "#2563eb",
             items: [
                 { nombre: "Pollo hornado Pequeño", precio: 1.25 },
                 { nombre: "Pollo hornado Grande", precio: 1.75 },
-                { nombre: "Cevichifle Pequeño", precio: 1.25 },
-                { nombre: "Cevichifle Grande", precio: 1.75 },
-                { nombre: "Cevichifle de camarón", precio: 2.00 },
                 { nombre: "Arroz con pollo Pequeño", precio: 1.25 },
-                { nombre: "Arroz con pollo Grande", precio: 1.75 }
+                { nombre: "Arroz con pollo Grande", precio: 1.75 },
+                { nombre: "Arroz mixto pechuga", precio: 2.00 },
+                { nombre: "Arroz mixto con pernil", precio: 2.25 },
+                { nombre: "Carne mechada", precio: 2.00 }
             ]
         },
-        "Bebidas": {
+        "Extras y Bebidas": {
             color: "#15803d",
             items: [
-                { nombre: "Gaseosas", precio: 0.50 }
+                { nombre: "Contenedores", precio: 0.25 },
+                { nombre: "Colas", precio: 0.50 }
             ]
         }
     };
@@ -333,8 +353,8 @@
     function construirTextoComanda(comandaNum, venta) {
         let lineas = [];
         lineas.push("================================");
-        lineas.push(`      ${NOMBRE_NEGOCIO}`);
-        lineas.push(`        COMANDA #${comandaNum}`);
+        lineas.push(`         ${NOMBRE_NEGOCIO}`);
+        lineas.push(`          COMANDA #${comandaNum}`);
         lineas.push(`  Fecha: ${venta.fecha} ${venta.hora}`);
         lineas.push("--------------------------------");
         for (let [nombre, datos] of Object.entries(venta.itemsSnapshot)) {
@@ -483,7 +503,7 @@
             return;
         }
 
-        let texto = `*REPORTE DE VENTAS*\n\n`;
+        let texto = `*REPORTE DE VENTAS - ${NOMBRE_NEGOCIO}*\n\n`;
         let totalGeneral = 0;
 
         baseDeDatosLocal.forEach(v => {
