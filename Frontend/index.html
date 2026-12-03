@@ -126,8 +126,8 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // Cambia esta URL por la de tu backend en la nube cuando lo subas (ej: "https://tu-api.onrender.com")
-    const API_BASE_URL = "";
+    // URL del backend en local (cambiar por URL pública cuando se despliegue el backend)
+    const API_BASE_URL = "http://localhost:3000";
     const NOMBRE_NEGOCIO = "EL PEZ GORDO";
 
     // Menú completo de El Pez Gordo
@@ -179,6 +179,40 @@
     let idOrdenActual = ordenesActivas[0].id;
     let contadorComandaHoy = Number(localStorage.getItem('contador_comanda_pos')) || 0;
 
+    function obtenerFechaHoraSQL(dateObj = new Date()) {
+        const pad = (n) => String(n).padStart(2, '0');
+        const fecha = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
+        const hora = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`;
+        return { fecha, hora };
+    }
+
+    function construirItemsArray(itemsObj) {
+        return Object.entries(itemsObj).map(([nombre, datos]) => {
+            const precio = Number(datos.precio) || 0;
+            const cantidad = Number(datos.cantidad) || 1;
+            const subtotal = +(precio * cantidad).toFixed(2);
+            return {
+                producto_nombre: nombre,
+                precio_unitario: precio,
+                cantidad,
+                subtotal
+            };
+        });
+    }
+
+    function construirPayloadAPI(venta) {
+        return {
+            fecha: venta.fecha,
+            hora: venta.hora,
+            nota: venta.nota || "",
+            detalles: venta.detalles || "",
+            total: Number(venta.total) || 0,
+            efectivo_recibido: Number(venta.efectivoRecibido) || 0,
+            vuelto: Number(venta.vuelto) || 0,
+            items: construirItemsArray(venta.itemsSnapshot || {})
+        };
+    }
+
     function renderizarCatalogo() {
         const cont = document.getElementById('menu-dinamico');
         cont.innerHTML = '';
@@ -205,7 +239,19 @@
         });
     }
 
-    function actualizarIndicadorRed() {
+    async function verificarSaludAPI() {
+        if (!API_BASE_URL) return false;
+        try {
+            const resp = await fetch(`${API_BASE_URL}/api/health`);
+            if (!resp.ok) return false;
+            const data = await resp.json();
+            return Boolean(data && data.ok);
+        } catch (_) {
+            return false;
+        }
+    }
+
+    async function actualizarIndicadorRed() {
         const box = document.getElementById('estado-conexion');
         const txt = document.getElementById('texto-estado');
         document.getElementById('cant-pendientes').innerText = colaPendientesNube.length;
@@ -216,12 +262,19 @@
             return;
         }
 
-        if (navigator.onLine) {
-            box.className = 'estado-red estado-online';
-            txt.innerText = 'Nube conectada';
-        } else {
+        if (!navigator.onLine) {
             box.className = 'estado-red estado-offline';
             txt.innerText = 'Sin internet (guardando local)';
+            return;
+        }
+
+        const apiOk = await verificarSaludAPI();
+        if (apiOk) {
+            box.className = 'estado-red estado-online';
+            txt.innerText = 'API conectada (TiDB)';
+        } else {
+            box.className = 'estado-red estado-offline';
+            txt.innerText = 'API no disponible (modo local)';
         }
     }
 
@@ -357,16 +410,16 @@
         lineas.push(`          COMANDA #${comandaNum}`);
         lineas.push(`  Fecha: ${venta.fecha} ${venta.hora}`);
         lineas.push("--------------------------------");
-        for (let [nombre, datos] of Object.entries(venta.itemsSnapshot)) {
+        for (let [nombre, datos] of Object.entries(venta.itemsSnapshot || {})) {
             let sub = (datos.precio * datos.cantidad).toFixed(2);
             lineas.push(`${datos.cantidad}x ${nombre}`);
-            lineas.push(`   $${datos.precio.toFixed(2)} c/u  ->  $${sub}`);
+            lineas.push(`   $${Number(datos.precio).toFixed(2)} c/u  ->  $${sub}`);
         }
         lineas.push("--------------------------------");
-        lineas.push(`TOTAL: $${venta.total.toFixed(2)}`);
-        if (venta.efectivoRecibido > 0) {
-            lineas.push(`EFECTIVO: $${venta.efectivoRecibido.toFixed(2)}`);
-            lineas.push(`VUELTO:   $${venta.vuelto.toFixed(2)}`);
+        lineas.push(`TOTAL: $${Number(venta.total).toFixed(2)}`);
+        if (Number(venta.efectivoRecibido) > 0) {
+            lineas.push(`EFECTIVO: $${Number(venta.efectivoRecibido).toFixed(2)}`);
+            lineas.push(`VUELTO:   $${Number(venta.vuelto).toFixed(2)}`);
         }
         if (venta.nota) {
             lineas.push(`NOTA: ${venta.nota}`);
@@ -389,33 +442,94 @@
     }
 
     // --- GUARDADO LOCAL + NUBE ---
-    async function enviarVentaNube(ventaPayload) {
+    async function enviarVentaNube(ventaLocal) {
         if (!API_BASE_URL) return null;
+        const payload = construirPayloadAPI(ventaLocal);
         const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(ventaPayload)
+            body: JSON.stringify(payload)
         });
         if (!resp.ok) throw new Error('Error de red al guardar en nube');
         return await resp.json();
     }
 
+    async function cargarVentasDesdeNube() {
+        if (!API_BASE_URL || !navigator.onLine) return;
+        try {
+            const resp = await fetch(`${API_BASE_URL}/api/ventas`);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (!data || !data.ok || !Array.isArray(data.ventas)) return;
+
+            const ventasNube = data.ventas.map(v => {
+                const snap = {};
+                if (Array.isArray(v.items)) {
+                    v.items.forEach(it => {
+                        snap[it.producto_nombre] = {
+                            precio: Number(it.precio_unitario) || 0,
+                            cantidad: Number(it.cantidad) || 1
+                        };
+                    });
+                }
+                const fechaNorm = String(v.fecha || '').slice(0, 10);
+                return {
+                    idNube: v.id,
+                    fecha: fechaNorm,
+                    hora: String(v.hora || '').slice(0, 5),
+                    comanda: v.numero_comanda,
+                    nota: v.nota || "",
+                    detalles: v.detalles || "",
+                    total: Number(v.total) || 0,
+                    efectivoRecibido: Number(v.efectivo_recibido) || 0,
+                    vuelto: Number(v.vuelto) || 0,
+                    itemsSnapshot: snap,
+                    sincronizado: true
+                };
+            });
+
+            const idsNubeExistentes = new Set(ventasNube.map(v => v.idNube));
+            const localesNoSubidas = baseDeDatosLocal.filter(v => !v.sincronizado || !v.idNube || !idsNubeExistentes.has(v.idNube));
+
+            baseDeDatosLocal = [...ventasNube, ...localesNoSubidas];
+            localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
+            renderizarHistorial();
+        } catch (_) {
+            // Si falla la carga remota, se mantiene el historial local sin interrumpir
+        }
+    }
+
     async function sincronizarPendientes() {
         if (!API_BASE_URL || colaPendientesNube.length === 0) {
-            actualizarIndicadorRed();
+            await actualizarIndicadorRed();
             return;
         }
         const restantes = [];
         for (const item of colaPendientesNube) {
             try {
-                await enviarVentaNube(item);
+                const resNube = await enviarVentaNube(item);
+                const idNube = resNube?.venta?.id;
+                const numComanda = resNube?.venta?.numero_comanda;
+                baseDeDatosLocal = baseDeDatosLocal.map(v => {
+                    if (v.localId && item.localId && v.localId === item.localId) {
+                        return {
+                            ...v,
+                            idNube: idNube ?? v.idNube,
+                            comanda: numComanda ?? v.comanda,
+                            sincronizado: true
+                        };
+                    }
+                    return v;
+                });
             } catch (e) {
                 restantes.push(item);
             }
         }
         colaPendientesNube = restantes;
         localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
-        actualizarIndicadorRed();
+        localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
+        renderizarHistorial();
+        await actualizarIndicadorRed();
     }
 
     async function facturar() {
@@ -423,18 +537,19 @@
         let total = parseFloat(document.getElementById('total-precio').innerText);
         let efectivo = parseFloat(document.getElementById('pago-cliente').value) || 0;
         let vuelto = efectivo > total ? +(efectivo - total).toFixed(2) : 0;
-        let detalles = Object.keys(orden.items).map(k => `${k} (x${orden.items[k].cantidad})`).join(" | ");
+        let detalles = Object.keys(orden.items).map(k => `${orden.items[k].cantidad}x ${k}`).join(", ");
 
-        let fechaActual = new Date();
-        let fecha = fechaActual.toLocaleDateString('es-ES');
-        let hora = fechaActual.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        const { fecha, hora } = obtenerFechaHoraSQL(new Date());
 
         contadorComandaHoy += 1;
         localStorage.setItem('contador_comanda_pos', String(contadorComandaHoy));
 
         const registroVenta = {
+            localId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            idNube: null,
             fecha,
-            hora,
+            hora: hora.slice(0, 5),
+            horaCompleta: hora,
             comanda: contadorComandaHoy,
             nota: orden.nota,
             detalles,
@@ -447,8 +562,11 @@
 
         try {
             const resNube = await enviarVentaNube(registroVenta);
-            if (resNube && resNube.numeroComanda) {
-                registroVenta.comanda = resNube.numeroComanda;
+            if (resNube && resNube.venta) {
+                registroVenta.idNube = resNube.venta.id;
+                if (resNube.venta.numero_comanda) {
+                    registroVenta.comanda = resNube.venta.numero_comanda;
+                }
             }
             registroVenta.sincronizado = true;
         } catch (err) {
@@ -467,7 +585,7 @@
         document.getElementById('pago-cliente').value = '';
         cancelarOrden();
         renderizarHistorial();
-        actualizarIndicadorRed();
+        await actualizarIndicadorRed();
     }
 
     function renderizarHistorial() {
@@ -480,14 +598,14 @@
         }
 
         baseDeDatosLocal.slice().reverse().forEach(venta => {
-            totalGeneral += venta.total;
+            totalGeneral += Number(venta.total) || 0;
             let mostrarNota = venta.nota ? `<div class="registro-nota">📝 ${venta.nota}</div>` : "";
             let badgeNube = venta.sincronizado ? "☁️" : "📱";
             divHistorial.innerHTML += `
                 <div class="registro">
                     <div class="registro-header">
                         <span>${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.fecha} ${venta.hora}</span>
-                        <span style="color: var(--success);">$${venta.total.toFixed(2)}</span>
+                        <span style="color: var(--success);">$${Number(venta.total).toFixed(2)}</span>
                     </div>
                     <div style="font-size: 0.9rem; margin-bottom: 3px;">${venta.detalles}</div>
                     ${mostrarNota}
@@ -510,8 +628,8 @@
             let nota = v.nota ? `\n📝 Nota: ${v.nota}` : "";
             texto += `🕒 ${v.fecha} - ${v.hora}\n`;
             texto += `- ${v.detalles}${nota}\n`;
-            texto += `💰 $${v.total.toFixed(2)}\n\n`;
-            totalGeneral += v.total;
+            texto += `💰 $${Number(v.total).toFixed(2)}\n\n`;
+            totalGeneral += Number(v.total) || 0;
         });
 
         texto += `*TOTAL RECAUDADO: $${totalGeneral.toFixed(2)}*`;
@@ -525,7 +643,7 @@
     }
 
     function limpiarHistorial() {
-        if (confirm('¿Seguro que quieres borrar TODOS los registros? Asegúrate de haber enviado el reporte por WhatsApp primero.')) {
+        if (confirm('¿Seguro que quieres borrar TODOS los registros locales? Asegúrate de haber enviado el reporte por WhatsApp primero.')) {
             baseDeDatosLocal = [];
             contadorComandaHoy = 0;
             localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
@@ -534,9 +652,10 @@
         }
     }
 
-    window.addEventListener('online', () => {
-        actualizarIndicadorRed();
-        sincronizarPendientes();
+    window.addEventListener('online', async () => {
+        await actualizarIndicadorRed();
+        await sincronizarPendientes();
+        await cargarVentasDesdeNube();
     });
     window.addEventListener('offline', actualizarIndicadorRed);
 
@@ -545,6 +664,7 @@
     actualizarUI();
     renderizarHistorial();
     actualizarIndicadorRed();
+    cargarVentasDesdeNube();
 </script>
 </body>
 </html>
