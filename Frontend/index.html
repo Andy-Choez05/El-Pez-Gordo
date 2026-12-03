@@ -78,8 +78,8 @@
 <div class="container">
     <!-- PANEL 1: CUENTAS Y MENÚ -->
     <div class="panel">
-        <div id="estado-conexion" class="estado-red estado-offline">
-            <span id="texto-estado">Local apagado</span>
+        <div id="estado-conexion" class="estado-red estado-online">
+            <span id="texto-estado">Solo en dispositivo</span>
             <div class="acciones-red">
                 <button id="btn-bd-local" class="btn-mini btn-modo" onclick="setModoApi('local')">BD local</button>
                 <button id="btn-bd-nube" class="btn-mini btn-modo" onclick="setModoApi('prod')">BD nube</button>
@@ -134,13 +134,14 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // Configuración rápida de entorno: "local" o "prod"
-    const URL_API_LOCAL = "http://localhost:3000";
-    const URL_API_PROD = "https://tu-backend-en-produccion.com";
+    // "local" = guarda SOLO en el dispositivo (localStorage), sin enviar a la nube
+    // "prod"  = envía y lee desde la API en la nube (URL_API_PROD)
+    const URL_API_PROD = "http://localhost:3000"; // Cambia por tu URL pública cuando despliegues el backend
 
     const MODO_API_POR_DEFECTO = "local"; // "local" | "prod"
     const modoApiActual = localStorage.getItem("modo_api_pos") || MODO_API_POR_DEFECTO;
-    const API_BASE_URL = modoApiActual === "prod" ? URL_API_PROD : URL_API_LOCAL;
+    const usaNube = modoApiActual === "prod";
+    const API_BASE_URL = usaNube ? URL_API_PROD : "";
 
     function setModoApi(modo) {
         if (modo !== "local" && modo !== "prod") {
@@ -263,7 +264,7 @@
     }
 
     async function verificarSaludAPI() {
-        if (!API_BASE_URL) return false;
+        if (!usaNube || !API_BASE_URL) return false;
         try {
             const resp = await fetch(`${API_BASE_URL}/api/health`);
             if (!resp.ok) return false;
@@ -277,8 +278,8 @@
     function actualizarBotonesModo() {
         const btnLocal = document.getElementById('btn-bd-local');
         const btnNube = document.getElementById('btn-bd-nube');
-        if (btnLocal) btnLocal.classList.toggle('activo', modoApiActual !== "prod");
-        if (btnNube) btnNube.classList.toggle('activo', modoApiActual === "prod");
+        if (btnLocal) btnLocal.classList.toggle('activo', !usaNube);
+        if (btnNube) btnNube.classList.toggle('activo', usaNube);
     }
 
     async function actualizarIndicadorRed() {
@@ -287,25 +288,25 @@
         document.getElementById('cant-pendientes').innerText = colaPendientesNube.length;
         actualizarBotonesModo();
 
-        if (!API_BASE_URL) {
-            box.className = 'estado-red estado-offline';
-            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
+        if (!usaNube) {
+            box.className = 'estado-red estado-online';
+            txt.innerText = 'Solo en dispositivo';
             return;
         }
 
-        if (!navigator.onLine) {
+        if (!API_BASE_URL || !navigator.onLine) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
+            txt.innerText = 'Nube sin configurar';
             return;
         }
 
         const apiOk = await verificarSaludAPI();
         if (apiOk) {
             box.className = 'estado-red estado-online';
-            txt.innerText = 'Local activo';
+            txt.innerText = 'Nube conectada';
         } else {
             box.className = 'estado-red estado-offline';
-            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
+            txt.innerText = 'Nube sin configurar';
         }
     }
 
@@ -474,7 +475,7 @@
 
     // --- GUARDADO LOCAL + NUBE ---
     async function enviarVentaNube(ventaLocal) {
-        if (!API_BASE_URL) return null;
+        if (!usaNube || !API_BASE_URL) return null;
         const payload = construirPayloadAPI(ventaLocal);
         const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
             method: 'POST',
@@ -486,7 +487,7 @@
     }
 
     async function cargarVentasDesdeNube() {
-        if (!API_BASE_URL || !navigator.onLine) return;
+        if (!usaNube || !API_BASE_URL || !navigator.onLine) return;
         try {
             const resp = await fetch(`${API_BASE_URL}/api/ventas`);
             if (!resp.ok) return;
@@ -591,18 +592,20 @@
             sincronizado: false
         };
 
-        try {
-            const resNube = await enviarVentaNube(registroVenta);
-            if (resNube && resNube.venta) {
-                registroVenta.idNube = resNube.venta.id;
-                if (resNube.venta.numero_comanda) {
-                    registroVenta.comanda = resNube.venta.numero_comanda;
+        if (usaNube) {
+            try {
+                const resNube = await enviarVentaNube(registroVenta);
+                if (resNube && resNube.venta) {
+                    registroVenta.idNube = resNube.venta.id;
+                    if (resNube.venta.numero_comanda) {
+                        registroVenta.comanda = resNube.venta.numero_comanda;
+                    }
                 }
+                registroVenta.sincronizado = true;
+            } catch (err) {
+                colaPendientesNube.push(registroVenta);
+                localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
             }
-            registroVenta.sincronizado = true;
-        } catch (err) {
-            colaPendientesNube.push(registroVenta);
-            localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
         }
 
         baseDeDatosLocal.push(registroVenta);
