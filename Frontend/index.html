@@ -25,9 +25,10 @@
         .estado-red { font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
         .estado-online { background: #dcfce7; color: #166534; }
         .estado-offline { background: #fee2e2; color: #991b1b; }
-        .acciones-red { display: flex; gap: 5px; align-items: center; }
+        .acciones-red { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
         .btn-mini { border: none; background: #1e293b; color: white; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; font-weight: bold; }
-        .btn-modo { background: #475569; }
+        .btn-modo { background: #64748b; }
+        .btn-modo.activo { background: #2563eb; }
 
         /* Pestañas de pedidos */
         .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
@@ -78,9 +79,10 @@
     <!-- PANEL 1: CUENTAS Y MENÚ -->
     <div class="panel">
         <div id="estado-conexion" class="estado-red estado-offline">
-            <span id="texto-estado">Verificando conexión...</span>
+            <span id="texto-estado">Local apagado</span>
             <div class="acciones-red">
-                <button id="btn-modo-api" class="btn-mini btn-modo" onclick="alternarModoApi()" title="Cambiar entre BD local y BD nube">BD local</button>
+                <button id="btn-bd-local" class="btn-mini btn-modo" onclick="setModoApi('local')">BD local</button>
+                <button id="btn-bd-nube" class="btn-mini btn-modo" onclick="setModoApi('prod')">BD nube</button>
                 <button class="btn-mini" onclick="sincronizarPendientes()">Sincronizar (<span id="cant-pendientes">0</span>)</button>
             </div>
         </div>
@@ -132,7 +134,7 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // Configuración rápida de origen de datos: "local" (BD local) o "prod" (BD nube)
+    // Configuración rápida de entorno: "local" o "prod"
     const URL_API_LOCAL = "http://localhost:3000";
     const URL_API_PROD = "https://tu-backend-en-produccion.com";
 
@@ -147,11 +149,6 @@
         }
         localStorage.setItem("modo_api_pos", modo);
         location.reload();
-    }
-
-    function alternarModoApi() {
-        const siguiente = modoApiActual === "prod" ? "local" : "prod";
-        setModoApi(siguiente);
     }
 
     const NOMBRE_NEGOCIO = "EL PEZ GORDO";
@@ -277,35 +274,38 @@
         }
     }
 
+    function actualizarBotonesModo() {
+        const btnLocal = document.getElementById('btn-bd-local');
+        const btnNube = document.getElementById('btn-bd-nube');
+        if (btnLocal) btnLocal.classList.toggle('activo', modoApiActual !== "prod");
+        if (btnNube) btnNube.classList.toggle('activo', modoApiActual === "prod");
+    }
+
     async function actualizarIndicadorRed() {
         const box = document.getElementById('estado-conexion');
         const txt = document.getElementById('texto-estado');
-        const btnModo = document.getElementById('btn-modo-api');
         document.getElementById('cant-pendientes').innerText = colaPendientesNube.length;
-
-        if (btnModo) {
-            btnModo.innerText = modoApiActual === "prod" ? "BD nube" : "BD local";
-        }
+        actualizarBotonesModo();
 
         if (!API_BASE_URL) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Sin conexión configurada';
+            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
             return;
         }
 
         if (!navigator.onLine) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Sin internet (guardando aquí)';
+            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
             return;
         }
 
         const apiOk = await verificarSaludAPI();
         if (apiOk) {
             box.className = 'estado-red estado-online';
-            txt.innerText = modoApiActual === "prod" ? 'Conectado a BD nube' : 'Conectado a BD local';
+            txt.innerText = 'Local activo';
         } else {
             box.className = 'estado-red estado-offline';
-            txt.innerText = modoApiActual === "prod" ? 'BD nube no disponible' : 'BD local apagada';
+            txt.innerText = modoApiActual === "prod" ? 'Nube sin configurar' : 'Local apagado';
         }
     }
 
