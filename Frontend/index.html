@@ -22,9 +22,12 @@
         .panel { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
 
-        .estado-red { font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .estado-red { font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
         .estado-online { background: #dcfce7; color: #166534; }
         .estado-offline { background: #fee2e2; color: #991b1b; }
+        .acciones-red { display: flex; gap: 5px; align-items: center; }
+        .btn-mini { border: none; background: #1e293b; color: white; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; font-weight: bold; }
+        .btn-modo { background: #475569; }
 
         /* Pestañas de pedidos */
         .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
@@ -75,8 +78,11 @@
     <!-- PANEL 1: CUENTAS Y MENÚ -->
     <div class="panel">
         <div id="estado-conexion" class="estado-red estado-offline">
-            <span id="texto-estado">Modo local / Sin nube configurada</span>
-            <button onclick="sincronizarPendientes()" style="border:none; background:#1e293b; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+            <span id="texto-estado">Verificando conexión...</span>
+            <div class="acciones-red">
+                <button id="btn-modo-api" class="btn-mini btn-modo" onclick="alternarModoApi()" title="Cambiar entre BD local y BD nube">BD local</button>
+                <button class="btn-mini" onclick="sincronizarPendientes()">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+            </div>
         </div>
 
         <h2>Cuentas Abiertas</h2>
@@ -126,8 +132,28 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // URL del backend en local (cambiar por URL pública cuando se despliegue el backend)
-    const API_BASE_URL = "http://localhost:3000";
+    // Configuración rápida de origen de datos: "local" (BD local) o "prod" (BD nube)
+    const URL_API_LOCAL = "http://localhost:3000";
+    const URL_API_PROD = "https://tu-backend-en-produccion.com";
+
+    const MODO_API_POR_DEFECTO = "local"; // "local" | "prod"
+    const modoApiActual = localStorage.getItem("modo_api_pos") || MODO_API_POR_DEFECTO;
+    const API_BASE_URL = modoApiActual === "prod" ? URL_API_PROD : URL_API_LOCAL;
+
+    function setModoApi(modo) {
+        if (modo !== "local" && modo !== "prod") {
+            console.warn('Usa "local" o "prod"');
+            return;
+        }
+        localStorage.setItem("modo_api_pos", modo);
+        location.reload();
+    }
+
+    function alternarModoApi() {
+        const siguiente = modoApiActual === "prod" ? "local" : "prod";
+        setModoApi(siguiente);
+    }
+
     const NOMBRE_NEGOCIO = "EL PEZ GORDO";
 
     // Menú completo de El Pez Gordo
@@ -203,7 +229,7 @@
     function construirPayloadAPI(venta) {
         return {
             fecha: venta.fecha,
-            hora: venta.hora,
+            hora: venta.horaCompleta || venta.hora,
             nota: venta.nota || "",
             detalles: venta.detalles || "",
             total: Number(venta.total) || 0,
@@ -254,27 +280,32 @@
     async function actualizarIndicadorRed() {
         const box = document.getElementById('estado-conexion');
         const txt = document.getElementById('texto-estado');
+        const btnModo = document.getElementById('btn-modo-api');
         document.getElementById('cant-pendientes').innerText = colaPendientesNube.length;
+
+        if (btnModo) {
+            btnModo.innerText = modoApiActual === "prod" ? "BD nube" : "BD local";
+        }
 
         if (!API_BASE_URL) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Local (sin URL de nube)';
+            txt.innerText = 'Sin conexión configurada';
             return;
         }
 
         if (!navigator.onLine) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Sin internet (guardando local)';
+            txt.innerText = 'Sin internet (guardando aquí)';
             return;
         }
 
         const apiOk = await verificarSaludAPI();
         if (apiOk) {
             box.className = 'estado-red estado-online';
-            txt.innerText = 'API conectada (TiDB)';
+            txt.innerText = modoApiActual === "prod" ? 'Conectado a BD nube' : 'Conectado a BD local';
         } else {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'API no disponible (modo local)';
+            txt.innerText = modoApiActual === "prod" ? 'BD nube no disponible' : 'BD local apagada';
         }
     }
 
@@ -491,7 +522,7 @@
             const idsNubeExistentes = new Set(ventasNube.map(v => v.idNube));
             const localesNoSubidas = baseDeDatosLocal.filter(v => !v.sincronizado || !v.idNube || !idsNubeExistentes.has(v.idNube));
 
-            baseDeDatosLocal = [...ventasNube, ...localesNoSubidas];
+            baseDeDatosLocal = [...ventasNube.reverse(), ...localesNoSubidas];
             localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
             renderizarHistorial();
         } catch (_) {
