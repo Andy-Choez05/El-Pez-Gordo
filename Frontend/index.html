@@ -136,7 +136,7 @@
 <script>
     // "local" = guarda SOLO en el dispositivo (localStorage), sin enviar a la nube
     // "prod"  = envía y lee desde la API en la nube (URL_API_PROD)
-    const URL_API_PROD = "http://localhost:3000"; // Cambia por tu URL pública cuando despliegues el backend
+    const URL_API_PROD = "https://el-pez-gordo-api.onrender.com";
 
     const MODO_API_POR_DEFECTO = "local"; // "local" | "prod"
     const modoApiActual = localStorage.getItem("modo_api_pos") || MODO_API_POR_DEFECTO;
