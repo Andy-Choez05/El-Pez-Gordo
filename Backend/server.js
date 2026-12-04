@@ -6,6 +6,9 @@ const mysql = require('mysql2/promise');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Necesario en plataformas como Render para detectar la IP real del cliente
+app.set('trust proxy', 1);
+
 const origenesPermitidos = [
   'https://el-pez-gordo-frontend.vercel.app',
   'http://localhost:3000',
@@ -28,6 +31,46 @@ app.use(
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '50kb' }));
+
+// Límite de peticiones en memoria: 90 peticiones por minuto por IP
+const VENTANA_MS = 60 * 1000;
+const MAX_PETICIONES_POR_VENTANA = 90;
+const registroPeticiones = new Map();
+
+function limitarPeticiones(req, res, next) {
+  const ahora = Date.now();
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  let entrada = registroPeticiones.get(ip);
+
+  if (!entrada || ahora > entrada.resetAt) {
+    entrada = { count: 1, resetAt: ahora + VENTANA_MS };
+    registroPeticiones.set(ip, entrada);
+  } else {
+    entrada.count += 1;
+  }
+
+  // Limpieza periódica ligera para evitar que el Map crezca indefinidamente
+  if (registroPeticiones.size > 1000) {
+    for (const [key, val] of registroPeticiones.entries()) {
+      if (ahora > val.resetAt) {
+        registroPeticiones.delete(key);
+      }
+    }
+  }
+
+  if (entrada.count > MAX_PETICIONES_POR_VENTANA) {
+    const segundosRestantes = Math.max(1, Math.ceil((entrada.resetAt - ahora) / 1000));
+    res.set('Retry-After', String(segundosRestantes));
+    return res.status(429).json({
+      ok: false,
+      error: 'Demasiadas peticiones. Espera un momento e inténtalo de nuevo.',
+    });
+  }
+
+  return next();
+}
+
+app.use('/api', limitarPeticiones);
 
 // Fuente de verdad de precios del menú en el servidor
 const PRECIOS_CATALOGO = new Map([
