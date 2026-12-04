@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS ventas (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  numero_comanda INT NOT NULL,
+  fecha VARCHAR(20) NOT NULL,
+  hora VARCHAR(20) NOT NULL,
+  nota VARCHAR(255) DEFAULT '',
+  detalles TEXT NOT NULL,
+  total DECIMAL(10, 2) NOT NULL,
+  efectivo_recibido DECIMAL(10, 2) DEFAULT 0.00,
+  vuelto DECIMAL(10, 2) DEFAULT 0.00,
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS venta_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  venta_id INT NOT NULL,
+  producto_nombre VARCHAR(100) NOT NULL,
+  precio_unitario DECIMAL(10, 2) NOT NULL,
+  cantidad INT NOT NULL,
+  subtotal DECIMAL(10, 2) NOT NULL,
+  FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE
+);
