@@ -29,6 +29,28 @@ app.use(
 app.disable('x-powered-by');
 app.use(express.json({ limit: '50kb' }));
 
+// Fuente de verdad de precios del menú en el servidor
+const PRECIOS_CATALOGO = new Map([
+  ['Cevichifle pescado Pequeño', 1.25],
+  ['Cevichifle pescado Grande', 1.75],
+  ['Cevichifle camarón', 2.00],
+  ['Cevichifle mixto', 2.50],
+  ['Ceviche pescado Pequeño', 2.00],
+  ['Ceviche pescado Grande', 2.50],
+  ['Ceviche camarón Pequeño', 2.50],
+  ['Ceviche camarón Grande', 3.00],
+  ['Ceviche mixto', 3.00],
+  ['Pollo hornado Pequeño', 1.25],
+  ['Pollo hornado Grande', 1.75],
+  ['Arroz con pollo Pequeño', 1.25],
+  ['Arroz con pollo Grande', 1.75],
+  ['Arroz mixto pechuga', 2.00],
+  ['Arroz mixto con pernil', 2.25],
+  ['Carne mechada', 2.00],
+  ['Contenedores', 0.25],
+  ['Colas', 0.50],
+]);
+
 function validarTokenPOS(req, res, next) {
   if (!process.env.POS_API_TOKEN) return next();
   const token = req.header('x-pos-token');
@@ -163,13 +185,15 @@ app.post('/api/ventas', validarTokenPOS, async (req, res) => {
 
     const normalizados = [];
     for (const it of items) {
-      const precio = Number(it.precio_unitario ?? it.precio);
+      const nombreLimpio = String(it.producto_nombre ?? it.nombre ?? '')
+        .trim()
+        .slice(0, 100);
       const cantidad = Number(it.cantidad);
 
-      if (!Number.isFinite(precio) || precio < 0 || precio > 10000) {
+      if (!nombreLimpio || !PRECIOS_CATALOGO.has(nombreLimpio)) {
         return res.status(400).json({
           ok: false,
-          error: 'Precio unitario inválido en uno de los productos',
+          error: `Producto no válido o no registrado en el catálogo: ${nombreLimpio || 'sin nombre'}`,
         });
       }
 
@@ -180,15 +204,12 @@ app.post('/api/ventas', validarTokenPOS, async (req, res) => {
         });
       }
 
-      const precioRedondeado = Number(precio.toFixed(2));
-      const subtotalRedondeado = Number((precioRedondeado * cantidad).toFixed(2));
-      const nombreLimpio = String(it.producto_nombre ?? it.nombre ?? 'Producto')
-        .trim()
-        .slice(0, 100);
+      const precioOficial = PRECIOS_CATALOGO.get(nombreLimpio);
+      const subtotalRedondeado = Number((precioOficial * cantidad).toFixed(2));
 
       normalizados.push({
-        producto_nombre: nombreLimpio || 'Producto',
-        precio_unitario: precioRedondeado,
+        producto_nombre: nombreLimpio,
+        precio_unitario: precioOficial,
         cantidad,
         subtotal: subtotalRedondeado,
       });
