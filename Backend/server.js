@@ -20,7 +20,7 @@ const origenesPermitidos = [
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || origenesPermitidos.includes(origin) || origin.endsWith('.vercel.app')) {
+      if (!origin || origenesPermitidos.includes(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Origen no permitido por CORS'));
@@ -173,7 +173,7 @@ function extraerTokenRequest(req) {
   return (req.header('x-admin-token') || req.header('x-pos-token') || '').trim();
 }
 
-// Middleware estricto para rutas protegidas de Admin
+// Middleware estricto para rutas exclusivas de Admin
 function exigirAdmin(req, res, next) {
   if (!process.env.ADMIN_PIN) {
     return res.status(503).json({
@@ -409,6 +409,23 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
     const efectivoRedondeado = Number(efectivoNum.toFixed(2));
     const vueltoRedondeado = Number(vueltoNum.toFixed(2));
 
+    // Si se ingresa efectivo recibido, validar que alcance y que el vuelto sea coherente
+    if (efectivoRedondeado > 0) {
+      if (efectivoRedondeado + 0.009 < totalCalculado) {
+        return res.status(400).json({
+          ok: false,
+          error: 'El efectivo recibido es menor al total de la venta',
+        });
+      }
+      const vueltoEsperado = Number(Math.max(0, efectivoRedondeado - totalCalculado).toFixed(2));
+      if (Math.abs(vueltoRedondeado - vueltoEsperado) > 0.02) {
+        return res.status(400).json({
+          ok: false,
+          error: 'El vuelto calculado no coincide con el efectivo recibido y el total',
+        });
+      }
+    }
+
     const resumenDetalles =
       detalles && String(detalles).trim()
         ? String(detalles).trim().slice(0, 500)
@@ -435,7 +452,7 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
     await conn.beginTransaction();
 
     const [maxRows] = await conn.query(
-      'SELECT COALESCE(MAX(numero_comanda), 0) AS max_comanda FROM ventas'
+      'SELECT COALESCE(MAX(numero_comanda), 0) AS max_comanda FROM ventas FOR UPDATE'
     );
     const numeroComanda = Number(maxRows[0].max_comanda) + 1;
 
