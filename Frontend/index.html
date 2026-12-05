@@ -20,6 +20,7 @@
         body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; padding-bottom: 30px; }
         .container { max-width: 800px; margin: 0 auto; display: grid; gap: 20px; grid-template-columns: 1fr; }
         @media (min-width: 600px) { .container { grid-template-columns: 1fr 1fr; } }
+        .pos-oculto { display: none !important; }
 
         .panel { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
@@ -31,8 +32,9 @@
         .btn-mini { border: none; background: #1e293b; color: white; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; font-weight: bold; }
         .btn-modo { background: #64748b; }
         .btn-modo.activo { background: #2563eb; }
+        .btn-admin { background: #334155; }
+        .btn-admin.logueado { background: #15803d; }
 
-        /* Pestañas de pedidos */
         .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
         .tab { background: var(--tab); border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
         .tab.active { background: var(--primary); color: white; }
@@ -66,7 +68,16 @@
         .registro-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
         .registro-nota { color: #64748b; font-style: italic; font-size: 0.85rem; margin-top: 5px; }
 
-        /* Área oculta para impresión de respaldo en navegador */
+        .modal-backdrop { display: none; position: fixed; inset: 0; background: #0f172a; z-index: 999; align-items: center; justify-content: center; padding: 15px; }
+        .modal-backdrop.abierto { display: flex; }
+        .modal-card { background: white; width: 100%; max-width: 360px; padding: 20px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+        .modal-card h3 { margin-top: 0; margin-bottom: 8px; font-size: 1.15rem; }
+        .modal-card p { margin-top: 0; font-size: 0.9rem; color: #475569; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+        .btn-sec { background: #e2e8f0; color: #1e293b; border: none; padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-sec.oculto { display: none; }
+        .btn-pri { background: var(--primary); color: white; border: none; padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
         #ticket-impresion { display: none; font-family: monospace; white-space: pre-wrap; font-size: 12px; }
         @media print {
             body * { visibility: hidden; }
@@ -77,73 +88,254 @@
 </head>
 <body>
 
-<div class="container">
-    <!-- PANEL 1: CUENTAS Y MENÚ -->
-    <div class="panel">
-        <div id="estado-conexion" class="estado-red estado-online">
-            <span id="texto-estado">Solo en dispositivo</span>
-            <div class="acciones-red">
-                <button id="btn-bd-local" class="btn-mini btn-modo" onclick="setModoApi('local')">BD local</button>
-                <button id="btn-bd-nube" class="btn-mini btn-modo" onclick="setModoApi('prod')">BD nube</button>
-                <button class="btn-mini" onclick="sincronizarPendientes()">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+<div id="pos-principal" class="pos-oculto">
+    <div class="container">
+        <div class="panel">
+            <div id="estado-conexion" class="estado-red estado-online">
+                <span id="texto-estado">Solo en dispositivo</span>
+                <div class="acciones-red">
+                    <button id="btn-bd-local" class="btn-mini btn-modo" onclick="solicitarCambioModo('local')">BD local</button>
+                    <button id="btn-bd-nube" class="btn-mini btn-modo" onclick="solicitarCambioModo('prod')">BD nube</button>
+                    <button class="btn-mini" onclick="sincronizarPendientes()">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+                    <button id="btn-admin" class="btn-mini btn-admin" onclick="gestionarBotonAdmin()">🔓 Admin (Bloquear)</button>
+                </div>
             </div>
+
+            <h2>Cuentas Abiertas</h2>
+            <div class="tabs-container" id="contenedor-tabs"></div>
+
+            <div id="menu-dinamico"></div>
         </div>
 
-        <h2>Cuentas Abiertas</h2>
-        <div class="tabs-container" id="contenedor-tabs"></div>
+        <div class="panel">
+            <h2>Detalle del Pedido</h2>
+            <div id="carrito-lista"></div>
+            <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
 
-        <div id="menu-dinamico"></div>
+            <label style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
+            <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
+
+            <div class="caja-vuelto">
+                <label style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
+                <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="calcularVuelto()">
+                <div style="margin-top: 10px; font-size: 1.2rem; font-weight: bold; color: var(--text);">
+                    Vuelto: <span id="vuelto-cliente" style="color: var(--danger);">$0.00</span>
+                </div>
+            </div>
+
+            <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.95rem; font-weight:bold;">
+                <input type="checkbox" id="chk-imprimir" checked> Imprimir comanda automáticamente
+            </label>
+
+            <button class="btn-facturar" id="btn-facturar" onclick="facturar()" disabled>✅ COBRAR E IMPRIMIR COMANDA</button>
+            <button class="btn-cancelar" onclick="cancelarOrden()">🗑 Cancelar este pedido</button>
+        </div>
     </div>
 
-    <!-- PANEL 2: COBRO -->
-    <div class="panel">
-        <h2>Detalle del Pedido</h2>
-        <div id="carrito-lista"></div>
-        <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
+    <div class="container" style="margin-top: 20px;">
+        <div class="panel">
+            <h2>Reporte de Ventas</h2>
+            <h3 style="margin: 5px 0; text-align: center; font-size: 1.4rem;">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
+            <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
 
-        <label style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
-        <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
-
-        <div class="caja-vuelto">
-            <label style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
-            <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="calcularVuelto()">
-            <div style="margin-top: 10px; font-size: 1.2rem; font-weight: bold; color: var(--text);">
-                Vuelto: <span id="vuelto-cliente" style="color: var(--danger);">$0.00</span>
-            </div>
+            <div id="historial"></div>
+            <button id="btn-limpiar-historial" onclick="solicitarLimpiarHistorial()" style="margin-top: 15px; background: var(--danger); color: white; border: none; padding: 8px; border-radius: 5px; width: 100%; cursor:pointer;">Borrar todos los registros</button>
         </div>
-
-        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.95rem; font-weight:bold;">
-            <input type="checkbox" id="chk-imprimir" checked> Imprimir comanda automáticamente
-        </label>
-
-        <button class="btn-facturar" id="btn-facturar" onclick="facturar()" disabled>✅ COBRAR E IMPRIMIR COMANDA</button>
-        <button class="btn-cancelar" onclick="cancelarOrden()">🗑 Cancelar este pedido</button>
     </div>
 </div>
 
-<div class="container" style="margin-top: 20px;">
-    <!-- PANEL 3: REPORTES -->
-    <div class="panel">
-        <h2>Reporte de Ventas</h2>
-        <h3 style="margin: 5px 0; text-align: center; font-size: 1.4rem;">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
-        <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
-
-        <div id="historial"></div>
-        <button onclick="limpiarHistorial()" style="margin-top: 15px; background: var(--danger); color: white; border: none; padding: 8px; border-radius: 5px; width: 100%; cursor:pointer;">Borrar todos los registros</button>
+<!-- PANTALLA INICIAL DE ACCESO ADMIN -->
+<div id="modal-admin" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
+    <div class="modal-card">
+        <h3 id="titulo-modal-admin">El Pez Gordo · Acceso Admin</h3>
+        <p id="desc-modal-admin">Ingresa tu PIN de administrador para abrir la caja POS.</p>
+        <input type="password" id="input-pin-admin" class="input-text" style="margin-bottom: 6px;" placeholder="PIN de administrador" autocomplete="off">
+        <div id="error-pin-admin" style="color: var(--danger); font-size: 0.85rem; min-height: 18px;"></div>
+        <div class="modal-actions">
+            <button type="button" id="btn-cancelar-modal" class="btn-sec oculto" onclick="cerrarModalAdmin()">Cancelar</button>
+            <button type="button" id="btn-confirmar-pin" class="btn-pri" onclick="enviarLoginAdmin()">Entrar al POS</button>
+        </div>
     </div>
 </div>
 
 <div id="ticket-impresion"></div>
 
 <script>
-    // "local" = guarda SOLO en el dispositivo (localStorage), sin enviar a la nube
-    // "prod"  = envía y lee desde la API en la nube (URL_API_PROD)
     const URL_API_PROD = "https://el-pez-gordo-api.onrender.com";
 
-    const MODO_API_POR_DEFECTO = "local"; // "local" | "prod"
+    const MODO_API_POR_DEFECTO = "local";
     const modoApiActual = localStorage.getItem("modo_api_pos") || MODO_API_POR_DEFECTO;
     const usaNube = modoApiActual === "prod";
     const API_BASE_URL = usaNube ? URL_API_PROD : "";
+
+    const CLAVE_TOKEN_ADMIN = "admin_token_pos";
+    let adminToken = sessionStorage.getItem(CLAVE_TOKEN_ADMIN) || "";
+    let esAdminActivo = false;
+    let accionPendienteAdmin = null;
+    let permiteCancelarModal = false;
+
+    function aplicarVisibilidadPOS() {
+        const pos = document.getElementById('pos-principal');
+        const modal = document.getElementById('modal-admin');
+        if (esAdminActivo) {
+            pos.classList.remove('pos-oculto');
+            modal.classList.remove('abierto');
+        } else {
+            pos.classList.add('pos-oculto');
+            abrirModalBloqueante("Ingresa tu PIN de administrador para abrir la caja POS.");
+        }
+    }
+
+    function abrirModalBloqueante(mensaje = "Ingresa tu PIN de administrador para abrir la caja POS.") {
+        accionPendienteAdmin = null;
+        permiteCancelarModal = false;
+        document.getElementById('titulo-modal-admin').innerText = "El Pez Gordo · Acceso Admin";
+        document.getElementById('desc-modal-admin').innerText = mensaje;
+        document.getElementById('btn-cancelar-modal').classList.add('oculto');
+        document.getElementById('btn-confirmar-pin').innerText = "Entrar al POS";
+        document.getElementById('error-pin-admin').innerText = "";
+        const inputPin = document.getElementById('input-pin-admin');
+        inputPin.value = "";
+        document.getElementById('modal-admin').classList.add('abierto');
+        setTimeout(() => inputPin.focus(), 50);
+    }
+
+    function abrirModalAdmin(accionPostLogin = null, mensajePersonalizado = "") {
+        accionPendienteAdmin = accionPostLogin;
+        permiteCancelarModal = esAdminActivo;
+        document.getElementById('titulo-modal-admin').innerText = "Confirmación de Administrador";
+        document.getElementById('desc-modal-admin').innerText = mensajePersonalizado || "Ingresa el PIN de administrador para continuar.";
+        const btnCancelar = document.getElementById('btn-cancelar-modal');
+        if (permiteCancelarModal) {
+            btnCancelar.classList.remove('oculto');
+        } else {
+            btnCancelar.classList.add('oculto');
+        }
+        document.getElementById('btn-confirmar-pin').innerText = "Confirmar";
+        const inputPin = document.getElementById('input-pin-admin');
+        inputPin.value = "";
+        document.getElementById('error-pin-admin').innerText = "";
+        document.getElementById('modal-admin').classList.add('abierto');
+        setTimeout(() => inputPin.focus(), 50);
+    }
+
+    function cerrarModalAdmin() {
+        if (!permiteCancelarModal && !esAdminActivo) return;
+        accionPendienteAdmin = null;
+        document.getElementById('modal-admin').classList.remove('abierto');
+    }
+
+    function cerrarSessionAdmin() {
+        adminToken = "";
+        esAdminActivo = false;
+        sessionStorage.removeItem(CLAVE_TOKEN_ADMIN);
+        aplicarVisibilidadPOS();
+    }
+
+    async function enviarLoginAdmin() {
+        const inputPin = document.getElementById('input-pin-admin');
+        const errorPin = document.getElementById('error-pin-admin');
+        const btnConfirmar = document.getElementById('btn-confirmar-pin');
+        const pin = inputPin.value.trim();
+
+        if (!pin) {
+            errorPin.innerText = "Escribe tu PIN de administrador.";
+            return;
+        }
+
+        btnConfirmar.disabled = true;
+        errorPin.innerText = "";
+
+        try {
+            const resp = await fetch(`${URL_API_PROD}/api/admin/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin })
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (!resp.ok || !data.ok || !data.token) {
+                errorPin.innerText = data.error || "PIN incorrecto.";
+                btnConfirmar.disabled = false;
+                return;
+            }
+
+            adminToken = data.token;
+            esAdminActivo = true;
+            sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+            const accion = accionPendienteAdmin;
+            accionPendienteAdmin = null;
+            aplicarVisibilidadPOS();
+            await actualizarIndicadorRed();
+            await cargarVentasDesdeNube();
+
+            if (typeof accion === "function") {
+                accion();
+            }
+        } catch (_) {
+            errorPin.innerText = "No se pudo verificar el PIN con el servidor.";
+        } finally {
+            btnConfirmar.disabled = false;
+        }
+    }
+
+    async function verificarSesionAdminGuardada() {
+        if (!adminToken) {
+            esAdminActivo = false;
+            aplicarVisibilidadPOS();
+            return;
+        }
+        try {
+            const resp = await fetch(`${URL_API_PROD}/api/admin/verify`, {
+                headers: { Authorization: `Bearer ${adminToken}` }
+            });
+            if (resp.ok) {
+                esAdminActivo = true;
+                aplicarVisibilidadPOS();
+                await actualizarIndicadorRed();
+                await cargarVentasDesdeNube();
+            } else {
+                cerrarSessionAdmin();
+            }
+        } catch (_) {
+            esAdminActivo = Boolean(adminToken);
+            aplicarVisibilidadPOS();
+        }
+    }
+
+    function gestionarBotonAdmin() {
+        if (esAdminActivo) {
+            cerrarSessionAdmin();
+        } else {
+            abrirModalBloqueante();
+        }
+    }
+
+    function solicitarCambioModo(modo) {
+        if (modo !== "local" && modo !== "prod") return;
+        if (modo === modoApiActual) return;
+        if (esAdminActivo) {
+            setModoApi(modo);
+        } else {
+            abrirModalAdmin(() => setModoApi(modo), `Ingresa el PIN de Admin para cambiar a ${modo === "prod" ? "BD nube" : "BD local"}.`);
+        }
+    }
+
+    function solicitarLimpiarHistorial() {
+        if (esAdminActivo) {
+            limpiarHistorial();
+        } else {
+            abrirModalAdmin(() => limpiarHistorial(), "Ingresa el PIN de Admin para borrar todos los registros locales.");
+        }
+    }
+
+    document.getElementById('input-pin-admin').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            enviarLoginAdmin();
+        } else if (e.key === 'Escape') {
+            cerrarModalAdmin();
+        }
+    });
 
     function setModoApi(modo) {
         if (modo !== "local" && modo !== "prod") {
@@ -156,7 +348,6 @@
 
     const NOMBRE_NEGOCIO = "EL PEZ GORDO";
 
-    // Menú completo de El Pez Gordo
     const CATALOGO = {
         "Cevichifles": {
             color: "#0284c7",
@@ -198,7 +389,6 @@
         }
     };
 
-    // Estado local
     let baseDeDatosLocal = JSON.parse(localStorage.getItem('bd_ventas_pos')) || [];
     let colaPendientesNube = JSON.parse(localStorage.getItem('cola_nube_pos')) || [];
     let ordenesActivas = [{ id: Date.now(), tabName: "Pedido 1", nota: "", items: {} }];
@@ -312,7 +502,6 @@
         }
     }
 
-    // --- LÓGICA DE MÚLTIPLES PEDIDOS ---
     function obtenerOrdenActual() {
         return ordenesActivas.find(o => o.id === idOrdenActual);
     }
@@ -346,7 +535,6 @@
         orden.nota = document.getElementById('nota-pedido').value;
     }
 
-    // --- LÓGICA DEL CARRITO ---
     function agregarItem(nombre, precio) {
         let orden = obtenerOrdenActual();
         if (orden.items[nombre]) orden.items[nombre].cantidad++;
@@ -363,7 +551,6 @@
         actualizarUI();
     }
 
-    // --- INTERFAZ DE USUARIO ---
     function renderizarTabs() {
         const contenedor = document.getElementById('contenedor-tabs');
         contenedor.innerHTML = '';
@@ -436,7 +623,6 @@
         }
     }
 
-    // --- COMANDA PARA IMPRESORA TÉRMICA EN ANDROID ---
     function construirTextoComanda(comandaNum, venta) {
         let lineas = [];
         lineas.push("================================");
@@ -475,13 +661,15 @@
         }
     }
 
-    // --- GUARDADO LOCAL + NUBE ---
     async function enviarVentaNube(ventaLocal) {
         if (!usaNube || !API_BASE_URL) return null;
         const payload = construirPayloadAPI(ventaLocal);
+        const headers = { 'Content-Type': 'application/json' };
+        if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+
         const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify(payload)
         });
         if (!resp.ok) throw new Error('Error de red al guardar en nube');
@@ -489,9 +677,12 @@
     }
 
     async function cargarVentasDesdeNube() {
-        if (!usaNube || !API_BASE_URL || !navigator.onLine) return;
+        if (!esAdminActivo || !usaNube || !API_BASE_URL || !navigator.onLine) return;
         try {
-            const resp = await fetch(`${API_BASE_URL}/api/ventas`);
+            const headers = {};
+            if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+
+            const resp = await fetch(`${API_BASE_URL}/api/ventas`, { headers });
             if (!resp.ok) return;
             const data = await resp.json();
             if (!data || !data.ok || !Array.isArray(data.ventas)) return;
@@ -528,9 +719,7 @@
             baseDeDatosLocal = [...ventasNube.reverse(), ...localesNoSubidas];
             localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
             renderizarHistorial();
-        } catch (_) {
-            // Si falla la carga remota, se mantiene el historial local sin interrumpir
-        }
+        } catch (_) {}
     }
 
     async function sincronizarPendientes() {
@@ -679,6 +868,10 @@
     }
 
     function limpiarHistorial() {
+        if (!esAdminActivo) {
+            solicitarLimpiarHistorial();
+            return;
+        }
         if (confirm('¿Seguro que quieres borrar TODOS los registros locales? Asegúrate de haber enviado el reporte por WhatsApp primero.')) {
             baseDeDatosLocal = [];
             contadorComandaHoy = 0;
@@ -695,12 +888,11 @@
     });
     window.addEventListener('offline', actualizarIndicadorRed);
 
-    // Inicializar app
     renderizarCatalogo();
     actualizarUI();
     renderizarHistorial();
-    actualizarIndicadorRed();
-    cargarVentasDesdeNube();
+    aplicarVisibilidadPOS();
+    verificarSesionAdminGuardada();
 
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(console.error);
