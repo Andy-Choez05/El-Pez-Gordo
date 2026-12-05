@@ -20,7 +20,7 @@ const origenesPermitidos = [
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || origenesPermitidos.includes(origin)) {
+      if (!origin || origenesPermitidos.includes(origin) || origin.endsWith('.vercel.app')) {
         return callback(null, true);
       }
       return callback(new Error('Origen no permitido por CORS'));
@@ -173,7 +173,7 @@ function extraerTokenRequest(req) {
   return (req.header('x-admin-token') || req.header('x-pos-token') || '').trim();
 }
 
-// Middleware estricto para rutas exclusivas de Admin (si se usa en endpoints sensibles)
+// Middleware estricto para rutas protegidas de Admin
 function exigirAdmin(req, res, next) {
   if (!process.env.ADMIN_PIN) {
     return res.status(503).json({
@@ -275,8 +275,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Listar ventas recientes (con sus ítems)
-app.get('/api/ventas', async (req, res) => {
+// Listar ventas recientes (con sus ítems) - Protegido con exigirAdmin
+app.get('/api/ventas', exigirAdmin, async (req, res) => {
   try {
     const fechaRaw = req.query.fecha ? String(req.query.fecha).trim() : null;
     const fecha = fechaRaw && /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? fechaRaw : null;
@@ -332,8 +332,8 @@ app.get('/api/ventas', async (req, res) => {
   }
 });
 
-// Registrar una nueva venta y asignar número de comanda correlativo
-app.post('/api/ventas', async (req, res) => {
+// Registrar una nueva venta y asignar número de comanda correlativo - Protegido con exigirAdmin
+app.post('/api/ventas', exigirAdmin, async (req, res) => {
   let conn;
   try {
     const {
