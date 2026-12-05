@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const mysql = require('mysql2/promise');
@@ -25,14 +26,14 @@ app.use(
       return callback(new Error('Origen no permitido por CORS'));
     },
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-pos-token'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-pos-token', 'x-admin-token'],
   })
 );
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '50kb' }));
 
-// Límite de peticiones en memoria: 90 peticiones por minuto por IP
+// Límite de peticiones en memoria: 90 peticiones por minuto por IP en /api
 const VENTANA_MS = 60 * 1000;
 const MAX_PETICIONES_POR_VENTANA = 90;
 const registroPeticiones = new Map();
@@ -49,7 +50,6 @@ function limitarPeticiones(req, res, next) {
     entrada.count += 1;
   }
 
-  // Limpieza periódica ligera para evitar que el Map crezca indefinidamente
   if (registroPeticiones.size > 1000) {
     for (const [key, val] of registroPeticiones.entries()) {
       if (ahora > val.resetAt) {
@@ -64,6 +64,33 @@ function limitarPeticiones(req, res, next) {
     return res.status(429).json({
       ok: false,
       error: 'Demasiadas peticiones. Espera un momento e inténtalo de nuevo.',
+    });
+  }
+
+  return next();
+}
+
+// Límite más estricto para intentos de login Admin (10 intentos por minuto por IP)
+const intentosLoginAdmin = new Map();
+function limitarLoginAdmin(req, res, next) {
+  const ahora = Date.now();
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ventana = 60 * 1000;
+  let actual = intentosLoginAdmin.get(ip);
+
+  if (!actual || ahora > actual.resetAt) {
+    actual = { count: 1, resetAt: ahora + ventana };
+    intentosLoginAdmin.set(ip, actual);
+  } else {
+    actual.count += 1;
+  }
+
+  if (actual.count > 10) {
+    const segs = Math.max(1, Math.ceil((actual.resetAt - ahora) / 1000));
+    res.set('Retry-After', String(segs));
+    return res.status(429).json({
+      ok: false,
+      error: 'Demasiados intentos de acceso Admin. Espera un minuto.',
     });
   }
 
@@ -94,14 +121,114 @@ const PRECIOS_CATALOGO = new Map([
   ['Colas', 0.50],
 ]);
 
-function validarTokenPOS(req, res, next) {
-  if (!process.env.POS_API_TOKEN) return next();
-  const token = req.header('x-pos-token');
-  if (!token || token !== process.env.POS_API_TOKEN) {
-    return res.status(401).json({ ok: false, error: 'No autorizado' });
+// --- SEGURIDAD DE PERFIL ADMIN ---
+const ADMIN_SECRET =
+  process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
+const DURACION_TOKEN_MS = 8 * 60 * 60 * 1000; // 8 horas
+
+function compararSeguro(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function emitirTokenAdmin() {
+  const exp = Date.now() + DURACION_TOKEN_MS;
+  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp })).toString('base64url');
+  const firma = crypto
+    .createHmac('sha256', ADMIN_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return { token: `${payload}.${firma}`, expiresAt: exp };
+}
+
+function verificarTokenAdmin(token) {
+  if (!token || typeof token !== 'string') return null;
+  const partes = token.split('.');
+  if (partes.length !== 2) return null;
+  const [payload, firma] = partes;
+  const firmaEsperada = crypto
+    .createHmac('sha256', ADMIN_SECRET)
+    .update(payload)
+    .digest('base64url');
+
+  if (!compararSeguro(firma, firmaEsperada)) return null;
+
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (data.role !== 'admin' || typeof data.exp !== 'number') return null;
+    if (Date.now() > data.exp) return null;
+    return data;
+  } catch (_) {
+    return null;
   }
+}
+
+function extraerTokenRequest(req) {
+  const authHeader = req.header('authorization') || '';
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return (req.header('x-admin-token') || req.header('x-pos-token') || '').trim();
+}
+
+// Middleware estricto para rutas exclusivas de Admin (si se usa en endpoints sensibles)
+function exigirAdmin(req, res, next) {
+  if (!process.env.ADMIN_PIN) {
+    return res.status(503).json({
+      ok: false,
+      error: 'Perfil Admin no configurado en el servidor',
+    });
+  }
+  const token = extraerTokenRequest(req);
+  const sesion = verificarTokenAdmin(token);
+  if (!sesion) {
+    return res.status(401).json({
+      ok: false,
+      error: 'Sesión de Administrador requerida o expirada',
+    });
+  }
+  req.adminSession = sesion;
   return next();
 }
+
+// Endpoint de autenticación para perfil Admin
+app.post('/api/admin/login', limitarLoginAdmin, (req, res) => {
+  const pinConfigurado = process.env.ADMIN_PIN;
+  if (!pinConfigurado) {
+    return res.status(503).json({
+      ok: false,
+      error: 'ADMIN_PIN no está configurado en el servidor',
+    });
+  }
+
+  const pinRecibido = req.body && req.body.pin !== undefined ? String(req.body.pin).trim() : '';
+  if (!pinRecibido || !compararSeguro(pinRecibido, String(pinConfigurado).trim())) {
+    return res.status(401).json({
+      ok: false,
+      error: 'PIN de Administrador incorrecto',
+    });
+  }
+
+  const sesion = emitirTokenAdmin();
+  return res.json({
+    ok: true,
+    role: 'admin',
+    token: sesion.token,
+    expiresAt: sesion.expiresAt,
+  });
+});
+
+// Verificar si el token Admin sigue vigente
+app.get('/api/admin/verify', (req, res) => {
+  const token = extraerTokenRequest(req);
+  const sesion = verificarTokenAdmin(token);
+  if (!sesion) {
+    return res.status(401).json({ ok: false, valid: false });
+  }
+  return res.json({ ok: true, valid: true, role: 'admin', expiresAt: sesion.expiresAt });
+});
 
 const useSSL = process.env.DB_SSL === 'true';
 const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
@@ -149,7 +276,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 // Listar ventas recientes (con sus ítems)
-app.get('/api/ventas', validarTokenPOS, async (req, res) => {
+app.get('/api/ventas', async (req, res) => {
   try {
     const fechaRaw = req.query.fecha ? String(req.query.fecha).trim() : null;
     const fecha = fechaRaw && /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? fechaRaw : null;
@@ -206,7 +333,7 @@ app.get('/api/ventas', validarTokenPOS, async (req, res) => {
 });
 
 // Registrar una nueva venta y asignar número de comanda correlativo
-app.post('/api/ventas', validarTokenPOS, async (req, res) => {
+app.post('/api/ventas', async (req, res) => {
   let conn;
   try {
     const {
@@ -377,6 +504,25 @@ app.post('/api/ventas', validarTokenPOS, async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: 'No se pudo registrar la venta',
+    });
+  }
+});
+
+// Ruta administrativa de ejemplo protegida (puedes usarla para acciones de Admin en BD)
+app.get('/api/admin/resumen', exigirAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT COUNT(*) AS total_ventas, COALESCE(SUM(total), 0) AS monto_total FROM ventas`
+    );
+    return res.json({
+      ok: true,
+      resumen: rows[0],
+    });
+  } catch (err) {
+    console.error('Error en GET /api/admin/resumen:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'No se pudo obtener el resumen administrativo',
     });
   }
 });
