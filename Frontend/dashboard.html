@@ -30,7 +30,6 @@
         .oculto { display: none !important; }
         .wrap { max-width: 960px; margin: 0 auto; }
 
-        /* TOPBAR */
         .topbar {
             background: var(--card);
             padding: 14px 16px;
@@ -63,7 +62,6 @@
         .btn-sync { background: var(--primary); color: white; }
         .btn-lock { background: #e2e8f0; color: var(--text); }
 
-        /* FILTROS DE TIEMPO */
         .filtros {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -86,7 +84,6 @@
             border-color: var(--primary);
         }
 
-        /* TARJETAS KPI */
         .kpis {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -114,7 +111,6 @@
             margin-top: 4px;
         }
 
-        /* GRID PRINCIPAL DE GRÁFICOS */
         .grid-dash {
             display: grid;
             grid-template-columns: 1fr;
@@ -136,7 +132,6 @@
             padding-bottom: 8px;
         }
 
-        /* BARRAS DE PLATOS */
         .bar-item { margin-bottom: 12px; }
         .bar-head {
             display: flex;
@@ -160,7 +155,6 @@
             transition: width 0.3s ease;
         }
 
-        /* GRÁFICO DÍAS DE LA SEMANA */
         .dias-chart {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
@@ -188,7 +182,6 @@
         }
         .dia-nombre { font-size: 0.8rem; font-weight: 700; }
 
-        /* FORMULARIO EGRESOS */
         .form-egreso {
             display: grid;
             grid-template-columns: 1fr 110px auto;
@@ -230,7 +223,6 @@
             padding: 2px 6px;
         }
 
-        /* MODAL LOGIN */
         .modal-backdrop {
             display: none;
             position: fixed;
@@ -441,7 +433,6 @@
                 cerrarSesion();
             }
         } catch (_) {
-            // Si está offline pero ya tenía sesión activa en esta pestaña, permite ver datos locales
             mostrarDashboard(true);
             document.getElementById("estado-fuente").textContent = "Modo sin conexión (datos guardados en dispositivo)";
             renderizarTodo();
@@ -454,6 +445,7 @@
 
         if (modo !== "prod" || !navigator.onLine || !adminToken) {
             ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+            egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
             estadoEl.textContent = modo === "prod"
                 ? "Mostrando respaldo local (sin conexión a nube)"
                 : "Modo BD Local activo";
@@ -463,14 +455,18 @@
 
         try {
             estadoEl.textContent = "Sincronizando con BD nube...";
-            const resp = await fetch(`${URL_API_PROD}/api/ventas`, {
-                headers: { Authorization: `Bearer ${adminToken}` }
-            });
-            if (!resp.ok) throw new Error("Error al consultar ventas");
-            const data = await resp.json();
+            const headers = { Authorization: `Bearer ${adminToken}` };
 
-            if (data && data.ok && Array.isArray(data.ventas)) {
-                const ventasNube = data.ventas.map(v => {
+            const [respVentas, respEgresos] = await Promise.all([
+                fetch(`${URL_API_PROD}/api/ventas`, { headers }),
+                fetch(`${URL_API_PROD}/api/egresos`, { headers })
+            ]);
+
+            if (!respVentas.ok) throw new Error("Error al consultar ventas");
+            const dataVentas = await respVentas.json();
+
+            if (dataVentas && dataVentas.ok && Array.isArray(dataVentas.ventas)) {
+                const ventasNube = dataVentas.ventas.map(v => {
                     const snap = {};
                     if (Array.isArray(v.items)) {
                         v.items.forEach(it => {
@@ -499,10 +495,33 @@
 
                 ventas = [...ventasNube.reverse(), ...pendientes];
                 localStorage.setItem(CLAVE_VENTAS, JSON.stringify(ventas));
-                estadoEl.textContent = "Conectado a BD Nube · Datos actualizados";
             }
+
+            if (respEgresos.ok) {
+                const dataEgresos = await respEgresos.json();
+                if (dataEgresos && dataEgresos.ok && Array.isArray(dataEgresos.egresos)) {
+                    const egresosNube = dataEgresos.egresos.map(e => ({
+                        id: e.id,
+                        idNube: e.id,
+                        fecha: String(e.fecha || "").slice(0, 10),
+                        hora: String(e.hora || "").slice(0, 5),
+                        descripcion: e.descripcion || "",
+                        monto: Number(e.monto) || 0,
+                        sincronizado: true
+                    }));
+
+                    const egresosLocales = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
+                    const egresosPendientes = egresosLocales.filter(e => !e.sincronizado);
+
+                    egresos = [...egresosPendientes, ...egresosNube];
+                    localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+                }
+            }
+
+            estadoEl.textContent = "Conectado a BD Nube · Datos actualizados";
         } catch (_) {
             ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+            egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
             estadoEl.textContent = "No se pudo actualizar desde nube · Mostrando datos locales";
         }
         renderizarTodo();
@@ -561,7 +580,7 @@
         return items;
     }
 
-    function agregarEgreso(e) {
+    async function agregarEgreso(e) {
         e.preventDefault();
         const descEl = document.getElementById("input-egreso-desc");
         const montoEl = document.getElementById("input-egreso-monto");
@@ -571,13 +590,37 @@
         if (!descripcion || isNaN(monto) || monto <= 0) return;
 
         const { fecha, hora } = obtenerFechaHoraLocal(new Date());
-        egresos.unshift({
+        const nuevoEgreso = {
             id: Date.now(),
+            idNube: null,
             fecha,
             hora,
             descripcion,
-            monto: +monto.toFixed(2)
-        });
+            monto: +monto.toFixed(2),
+            sincronizado: false
+        };
+
+        const modo = localStorage.getItem("modo_api_pos") || "local";
+        if (modo === "prod" && navigator.onLine && adminToken) {
+            try {
+                const resp = await fetch(`${URL_API_PROD}/api/egresos`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${adminToken}`
+                    },
+                    body: JSON.stringify({ fecha, hora, descripcion, monto: nuevoEgreso.monto })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.ok && data.egreso) {
+                    nuevoEgreso.id = data.egreso.id;
+                    nuevoEgreso.idNube = data.egreso.id;
+                    nuevoEgreso.sincronizado = true;
+                }
+            } catch (_) {}
+        }
+
+        egresos.unshift(nuevoEgreso);
         localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
 
         descEl.value = "";
@@ -585,7 +628,19 @@
         renderizarTodo();
     }
 
-    function eliminarEgreso(id) {
+    async function eliminarEgreso(id) {
+        const objetivo = egresos.find(e => e.id === id);
+        const modo = localStorage.getItem("modo_api_pos") || "local";
+
+        if (objetivo && objetivo.idNube && modo === "prod" && navigator.onLine && adminToken) {
+            try {
+                await fetch(`${URL_API_PROD}/api/egresos/${objetivo.idNube}`, {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${adminToken}` }
+                });
+            } catch (_) {}
+        }
+
         egresos = egresos.filter(e => e.id !== id);
         localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
         renderizarTodo();
@@ -610,7 +665,6 @@
         const titulos = { dia: "Hoy", semana: "Esta Semana", mes: "Este Mes" };
         document.getElementById("titulo-platos").textContent = `Platos más vendidos (${titulos[rangoActual]})`;
 
-        // 1. Ranking de platos
         const mapaPlatos = {};
         ventasRango.forEach(v => {
             obtenerItemsVenta(v).forEach(({ nombre, cantidad, total }) => {
@@ -659,7 +713,6 @@
             });
         }
 
-        // 2. Gráfico por día de la semana (Lun - Dom)
         const dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
         const sumaDias = [0, 0, 0, 0, 0, 0, 0];
 
@@ -697,7 +750,6 @@
             contDias.appendChild(col);
         });
 
-        // 3. Lista de egresos del rango
         const listaEg = document.getElementById("lista-egresos");
         listaEg.innerHTML = "";
         if (egresosRango.length === 0) {
