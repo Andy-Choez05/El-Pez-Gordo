@@ -68,6 +68,9 @@
             gap: 8px;
             margin-bottom: 16px;
         }
+        @media (min-width: 680px) {
+            .filtros { grid-template-columns: 1fr 1fr 1fr 190px; }
+        }
         .btn-rango {
             background: var(--card);
             border: 1px solid var(--border);
@@ -82,6 +85,25 @@
             background: var(--primary);
             color: white;
             border-color: var(--primary);
+        }
+        .input-mes {
+            grid-column: 1 / -1;
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.92rem;
+            font-family: inherit;
+            cursor: pointer;
+        }
+        @media (min-width: 680px) {
+            .input-mes { grid-column: auto; }
+        }
+        .input-mes.activo {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
         }
 
         .kpis {
@@ -284,6 +306,7 @@
         <button type="button" class="btn-rango activo" data-rango="dia" onclick="cambiarRango('dia')">Hoy</button>
         <button type="button" class="btn-rango" data-rango="semana" onclick="cambiarRango('semana')">Esta Semana</button>
         <button type="button" class="btn-rango" data-rango="mes" onclick="cambiarRango('mes')">Este Mes</button>
+        <input type="month" id="selector-mes" class="input-mes" title="Consultar un mes específico" onchange="seleccionarMesEspecifico(this.value)">
     </div>
 
     <div class="kpis">
@@ -350,6 +373,7 @@
     let ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
     let egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
     let rangoActual = "dia";
+    let mesSeleccionado = "";
 
     async function calcularHashPin(pin) {
         const data = new TextEncoder().encode(`pezgordo:${pin}`);
@@ -362,6 +386,13 @@
         const fecha = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
         const hora = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
         return { fecha, hora };
+    }
+
+    function formatearNombreMes(ym) {
+        if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym;
+        const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        const [anio, mes] = ym.split("-");
+        return `${meses[Number(mes) - 1]} ${anio}`;
     }
 
     function mostrarDashboard(visible) {
@@ -491,7 +522,7 @@
         localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
     }
 
-    async function recargarDatosNube() {
+    async function recargarDatosNube(mesFiltro = "") {
         const estadoEl = document.getElementById("estado-fuente");
         const modo = localStorage.getItem("modo_api_pos") || "local";
 
@@ -506,14 +537,17 @@
         }
 
         try {
-            estadoEl.textContent = "Sincronizando con BD nube...";
+            estadoEl.textContent = mesFiltro
+                ? `Consultando ${formatearNombreMes(mesFiltro)} en nube...`
+                : "Sincronizando con BD nube...";
             const headers = { Authorization: `Bearer ${adminToken}` };
 
             await sincronizarEgresosPendientes(headers);
 
+            const queryMes = mesFiltro ? `?mes=${encodeURIComponent(mesFiltro)}` : "";
             const [respVentas, respEgresos] = await Promise.all([
-                fetch(`${URL_API_PROD}/api/ventas`, { headers }),
-                fetch(`${URL_API_PROD}/api/egresos`, { headers })
+                fetch(`${URL_API_PROD}/api/ventas${queryMes}`, { headers }),
+                fetch(`${URL_API_PROD}/api/egresos${queryMes}`, { headers })
             ]);
 
             if (!respVentas.ok) throw new Error("Error al consultar ventas");
@@ -548,7 +582,9 @@
                 const pendientes = localesActuales.filter(v => !v.sincronizado || !v.idNube || !idsNube.has(v.idNube));
 
                 ventas = [...ventasNube.reverse(), ...pendientes];
-                localStorage.setItem(CLAVE_VENTAS, JSON.stringify(ventas));
+                if (!mesFiltro) {
+                    localStorage.setItem(CLAVE_VENTAS, JSON.stringify(ventas));
+                }
             }
 
             if (respEgresos.ok) {
@@ -568,11 +604,15 @@
                     const egresosPendientes = egresosLocales.filter(e => !e.sincronizado);
 
                     egresos = [...egresosPendientes, ...egresosNube];
-                    localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+                    if (!mesFiltro) {
+                        localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+                    }
                 }
             }
 
-            estadoEl.textContent = "Conectado a BD Nube · Datos actualizados";
+            estadoEl.textContent = mesFiltro
+                ? `Conectado a BD Nube · Histórico de ${formatearNombreMes(mesFiltro)}`
+                : "Conectado a BD Nube · Datos actualizados";
         } catch (_) {
             ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
             egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
@@ -581,12 +621,29 @@
         renderizarTodo();
     }
 
-    function cambiarRango(rango) {
+    async function cambiarRango(rango) {
         rangoActual = rango;
+        mesSeleccionado = "";
+        const selMes = document.getElementById("selector-mes");
+        selMes.value = "";
+        selMes.classList.remove("activo");
+
         document.querySelectorAll(".btn-rango").forEach(btn => {
             btn.classList.toggle("activo", btn.dataset.rango === rango);
         });
-        renderizarTodo();
+        await recargarDatosNube("");
+    }
+
+    async function seleccionarMesEspecifico(ym) {
+        if (!ym) {
+            await cambiarRango("mes");
+            return;
+        }
+        rangoActual = "mes_especifico";
+        mesSeleccionado = ym;
+        document.querySelectorAll(".btn-rango").forEach(btn => btn.classList.remove("activo"));
+        document.getElementById("selector-mes").classList.add("activo");
+        await recargarDatosNube(ym);
     }
 
     function filtrarPorRango(lista, rango) {
@@ -604,6 +661,7 @@
             if (!item.fecha) return false;
             if (rango === "dia") return item.fecha === hoy;
             if (rango === "mes") return item.fecha.startsWith(mesActual);
+            if (rango === "mes_especifico") return mesSeleccionado && item.fecha.startsWith(mesSeleccionado);
             if (rango === "semana") {
                 const [y, m, d] = item.fecha.split("-").map(Number);
                 const f = new Date(y, m - 1, d);
@@ -716,8 +774,13 @@
         netoEl.textContent = `$${ganancia.toFixed(2)}`;
         netoEl.style.color = ganancia >= 0 ? "var(--success)" : "var(--danger)";
 
-        const titulos = { dia: "Hoy", semana: "Esta Semana", mes: "Este Mes" };
-        document.getElementById("titulo-platos").textContent = `Platos más vendidos (${titulos[rangoActual]})`;
+        const titulos = {
+            dia: "Hoy",
+            semana: "Esta Semana",
+            mes: "Este Mes",
+            mes_especifico: formatearNombreMes(mesSeleccionado)
+        };
+        document.getElementById("titulo-platos").textContent = `Platos más vendidos (${titulos[rangoActual] || ""})`;
 
         const mapaPlatos = {};
         ventasRango.forEach(v => {
@@ -840,9 +903,9 @@
 
     window.addEventListener("online", () => {
         if (adminToken === "offline-session") {
-            cerrarSessionAdmin();
+            cerrarSesion();
         } else {
-            recargarDatosNube();
+            recargarDatosNube(mesSeleccionado);
         }
     });
 

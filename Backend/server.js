@@ -7,7 +7,6 @@ const mysql = require('mysql2/promise');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Necesario en plataformas como Render para detectar la IP real del cliente
 app.set('trust proxy', 1);
 
 const origenesPermitidos = [
@@ -33,7 +32,6 @@ app.use(
 app.disable('x-powered-by');
 app.use(express.json({ limit: '50kb' }));
 
-// Límite de peticiones en memoria: 90 peticiones por minuto por IP en /api
 const VENTANA_MS = 60 * 1000;
 const MAX_PETICIONES_POR_VENTANA = 90;
 const registroPeticiones = new Map();
@@ -70,7 +68,6 @@ function limitarPeticiones(req, res, next) {
   return next();
 }
 
-// Límite más estricto para intentos de login Admin (10 intentos por minuto por IP)
 const intentosLoginAdmin = new Map();
 function limitarLoginAdmin(req, res, next) {
   const ahora = Date.now();
@@ -99,7 +96,6 @@ function limitarLoginAdmin(req, res, next) {
 
 app.use('/api', limitarPeticiones);
 
-// Fuente de verdad de precios del menú en el servidor
 const PRECIOS_CATALOGO = new Map([
   ['Cevichifle pescado Pequeño', 1.25],
   ['Cevichifle pescado Grande', 1.75],
@@ -121,10 +117,9 @@ const PRECIOS_CATALOGO = new Map([
   ['Colas', 0.50],
 ]);
 
-// --- SEGURIDAD DE PERFIL ADMIN ---
 const ADMIN_SECRET =
   process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
-const DURACION_TOKEN_MS = 8 * 60 * 60 * 1000; // 8 horas
+const DURACION_TOKEN_MS = 8 * 60 * 60 * 1000;
 
 function compararSeguro(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -173,7 +168,6 @@ function extraerTokenRequest(req) {
   return (req.header('x-admin-token') || req.header('x-pos-token') || '').trim();
 }
 
-// Middleware estricto para rutas exclusivas de Admin
 function exigirAdmin(req, res, next) {
   if (!process.env.ADMIN_PIN) {
     return res.status(503).json({
@@ -193,7 +187,6 @@ function exigirAdmin(req, res, next) {
   return next();
 }
 
-// Endpoint de autenticación para perfil Admin
 app.post('/api/admin/login', limitarLoginAdmin, (req, res) => {
   const pinConfigurado = process.env.ADMIN_PIN;
   if (!pinConfigurado) {
@@ -220,7 +213,6 @@ app.post('/api/admin/login', limitarLoginAdmin, (req, res) => {
   });
 });
 
-// Verificar si el token Admin sigue vigente
 app.get('/api/admin/verify', (req, res) => {
   const token = extraerTokenRequest(req);
   const sesion = verificarTokenAdmin(token);
@@ -250,7 +242,6 @@ const pool = mysql.createPool({
     : undefined,
 });
 
-// Ruta de verificación de salud y conexión a la BD
 app.get('/api/health', async (req, res) => {
   let conn;
   try {
@@ -275,11 +266,14 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Listar ventas recientes (con sus ítems) - Protegido con exigirAdmin
+// Listar ventas: soporta ?fecha=YYYY-MM-DD, ?mes=YYYY-MM, o últimas 250 por defecto
 app.get('/api/ventas', exigirAdmin, async (req, res) => {
   try {
     const fechaRaw = req.query.fecha ? String(req.query.fecha).trim() : null;
+    const mesRaw = req.query.mes ? String(req.query.mes).trim() : null;
+
     const fecha = fechaRaw && /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? fechaRaw : null;
+    const mes = mesRaw && /^\d{4}-\d{2}$/.test(mesRaw) ? mesRaw : null;
 
     let ventasQuery = `
       SELECT id, numero_comanda, fecha, hora, nota, detalles, total, efectivo_recibido, vuelto, creado_en
@@ -288,11 +282,14 @@ app.get('/api/ventas', exigirAdmin, async (req, res) => {
     const params = [];
 
     if (fecha) {
-      ventasQuery += ' WHERE fecha = ?';
+      ventasQuery += ' WHERE fecha = ? ORDER BY id DESC';
       params.push(fecha);
+    } else if (mes) {
+      ventasQuery += ' WHERE fecha LIKE ? ORDER BY id DESC LIMIT 2000';
+      params.push(`${mes}-%`);
+    } else {
+      ventasQuery += ' ORDER BY id DESC LIMIT 250';
     }
-
-    ventasQuery += ' ORDER BY id DESC LIMIT 100';
 
     const [ventasRows] = await pool.query(ventasQuery, params);
     if (!ventasRows.length) {
@@ -332,7 +329,6 @@ app.get('/api/ventas', exigirAdmin, async (req, res) => {
   }
 });
 
-// Registrar una nueva venta y asignar número de comanda correlativo - Protegido con exigirAdmin
 app.post('/api/ventas', exigirAdmin, async (req, res) => {
   let conn;
   try {
@@ -524,15 +520,23 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
   }
 });
 
-// Listar egresos recientes - Protegido con exigirAdmin
+// Listar egresos: soporta ?mes=YYYY-MM o últimos 250 por defecto
 app.get('/api/egresos', exigirAdmin, async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT id, fecha, hora, descripcion, monto, creado_en
-       FROM egresos
-       ORDER BY id DESC
-       LIMIT 200`
-    );
+    const mesRaw = req.query.mes ? String(req.query.mes).trim() : null;
+    const mes = mesRaw && /^\d{4}-\d{2}$/.test(mesRaw) ? mesRaw : null;
+
+    let query = `SELECT id, fecha, hora, descripcion, monto, creado_en FROM egresos`;
+    const params = [];
+
+    if (mes) {
+      query += ` WHERE fecha LIKE ? ORDER BY id DESC LIMIT 1000`;
+      params.push(`${mes}-%`);
+    } else {
+      query += ` ORDER BY id DESC LIMIT 250`;
+    }
+
+    const [rows] = await pool.query(query, params);
     return res.json({ ok: true, egresos: rows });
   } catch (err) {
     console.error('Error en GET /api/egresos:', err);
@@ -543,7 +547,6 @@ app.get('/api/egresos', exigirAdmin, async (req, res) => {
   }
 });
 
-// Registrar un nuevo egreso - Protegido con exigirAdmin
 app.post('/api/egresos', exigirAdmin, async (req, res) => {
   try {
     const { fecha, hora, descripcion = '', monto } = req.body || {};
@@ -595,7 +598,6 @@ app.post('/api/egresos', exigirAdmin, async (req, res) => {
   }
 });
 
-// Eliminar un egreso por ID - Protegido con exigirAdmin
 app.delete('/api/egresos/:id', exigirAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -614,7 +616,6 @@ app.delete('/api/egresos/:id', exigirAdmin, async (req, res) => {
   }
 });
 
-// Ruta administrativa de ejemplo protegida
 app.get('/api/admin/resumen', exigirAdmin, async (req, res) => {
   try {
     const [rows] = await pool.query(
