@@ -79,11 +79,36 @@
         .btn-sec.oculto { display: none; }
         .btn-pri { background: var(--primary); color: white; border: none; padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
-        #ticket-impresion { display: none; font-family: monospace; white-space: pre-wrap; font-size: 12px; }
+       #ticket-impresion {
+            display: none;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            font-size: 12px;
+            line-height: 1.25;
+            color: #000;
+        }
+        @page {
+            size: 58mm auto;
+            margin: 0;
+        }
         @media print {
-            body * { visibility: hidden; }
-            #ticket-impresion, #ticket-impresion * { visibility: visible; display: block; }
-            #ticket-impresion { position: absolute; left: 0; top: 0; width: 58mm; }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 58mm !important;
+                height: auto !important;
+                background: #fff !important;
+            }
+            #pos-principal,
+            #modal-admin {
+                display: none !important;
+            }
+            #ticket-impresion {
+                display: block !important;
+                width: 54mm !important;
+                padding: 2mm !important;
+                margin: 0 !important;
+            }
         }
     </style>
 </head>
