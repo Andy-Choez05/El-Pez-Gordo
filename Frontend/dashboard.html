@@ -342,6 +342,7 @@
 <script>
     const URL_API_PROD = "https://el-pez-gordo-api.onrender.com";
     const CLAVE_TOKEN_ADMIN = "admin_token_pos";
+    const CLAVE_PIN_HASH = "admin_pin_hash_pos";
     const CLAVE_VENTAS = "bd_ventas_pos";
     const CLAVE_EGRESOS = "bd_egresos_pos";
 
@@ -349,6 +350,12 @@
     let ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
     let egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
     let rangoActual = "dia";
+
+    async function calcularHashPin(pin) {
+        const data = new TextEncoder().encode(`pezgordo:${pin}`);
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
 
     function obtenerFechaHoraLocal(dateObj = new Date()) {
         const pad = (n) => String(n).padStart(2, "0");
@@ -406,11 +413,25 @@
 
             adminToken = data.token;
             sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+            localStorage.setItem(CLAVE_PIN_HASH, await calcularHashPin(pin));
             mostrarDashboard(true);
             await recargarDatosNube();
             renderizarTodo();
         } catch (_) {
-            err.textContent = "Sin conexión con el servidor para validar el PIN.";
+            const hashGuardado = localStorage.getItem(CLAVE_PIN_HASH);
+            const hashIngresado = await calcularHashPin(pin);
+
+            if (hashGuardado && hashGuardado === hashIngresado) {
+                adminToken = "offline-session";
+                sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+                mostrarDashboard(true);
+                document.getElementById("estado-fuente").textContent = "Modo sin conexión (datos guardados en dispositivo)";
+                renderizarTodo();
+            } else if (!hashGuardado) {
+                err.textContent = "Sin internet. Debes entrar una vez con señal para activar el modo offline.";
+            } else {
+                err.textContent = "PIN incorrecto.";
+            }
         } finally {
             btn.disabled = false;
         }
@@ -419,6 +440,12 @@
     async function verificarSesion() {
         if (!adminToken) {
             mostrarDashboard(false);
+            return;
+        }
+        if (adminToken === "offline-session" || !navigator.onLine) {
+            mostrarDashboard(true);
+            document.getElementById("estado-fuente").textContent = "Modo sin conexión (datos guardados en dispositivo)";
+            renderizarTodo();
             return;
         }
         try {
@@ -439,11 +466,36 @@
         }
     }
 
+    async function sincronizarEgresosPendientes(headers) {
+        const pendientes = egresos.filter(e => !e.sincronizado);
+        for (const eg of pendientes) {
+            try {
+                const resp = await fetch(`${URL_API_PROD}/api/egresos`, {
+                    method: "POST",
+                    headers: { ...headers, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        fecha: eg.fecha,
+                        hora: eg.hora,
+                        descripcion: eg.descripcion,
+                        monto: eg.monto
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.ok && data.egreso) {
+                    eg.id = data.egreso.id;
+                    eg.idNube = data.egreso.id;
+                    eg.sincronizado = true;
+                }
+            } catch (_) {}
+        }
+        localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+    }
+
     async function recargarDatosNube() {
         const estadoEl = document.getElementById("estado-fuente");
         const modo = localStorage.getItem("modo_api_pos") || "local";
 
-        if (modo !== "prod" || !navigator.onLine || !adminToken) {
+        if (modo !== "prod" || !navigator.onLine || !adminToken || adminToken === "offline-session") {
             ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
             egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
             estadoEl.textContent = modo === "prod"
@@ -456,6 +508,8 @@
         try {
             estadoEl.textContent = "Sincronizando con BD nube...";
             const headers = { Authorization: `Bearer ${adminToken}` };
+
+            await sincronizarEgresosPendientes(headers);
 
             const [respVentas, respEgresos] = await Promise.all([
                 fetch(`${URL_API_PROD}/api/ventas`, { headers }),
@@ -601,7 +655,7 @@
         };
 
         const modo = localStorage.getItem("modo_api_pos") || "local";
-        if (modo === "prod" && navigator.onLine && adminToken) {
+        if (modo === "prod" && navigator.onLine && adminToken && adminToken !== "offline-session") {
             try {
                 const resp = await fetch(`${URL_API_PROD}/api/egresos`, {
                     method: "POST",
@@ -632,7 +686,7 @@
         const objetivo = egresos.find(e => e.id === id);
         const modo = localStorage.getItem("modo_api_pos") || "local";
 
-        if (objetivo && objetivo.idNube && modo === "prod" && navigator.onLine && adminToken) {
+        if (objetivo && objetivo.idNube && modo === "prod" && navigator.onLine && adminToken && adminToken !== "offline-session") {
             try {
                 await fetch(`${URL_API_PROD}/api/egresos/${objetivo.idNube}`, {
                     method: "DELETE",
@@ -784,7 +838,19 @@
         if (e.key === "Enter") iniciarSesion();
     });
 
+    window.addEventListener("online", () => {
+        if (adminToken === "offline-session") {
+            cerrarSessionAdmin();
+        } else {
+            recargarDatosNube();
+        }
+    });
+
     verificarSesion();
+
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(console.error);
+    }
 </script>
 </body>
 </html>

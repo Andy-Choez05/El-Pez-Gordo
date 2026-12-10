@@ -171,10 +171,17 @@
     const API_BASE_URL = usaNube ? URL_API_PROD : "";
 
     const CLAVE_TOKEN_ADMIN = "admin_token_pos";
+    const CLAVE_PIN_HASH = "admin_pin_hash_pos";
     let adminToken = sessionStorage.getItem(CLAVE_TOKEN_ADMIN) || "";
     let esAdminActivo = false;
     let accionPendienteAdmin = null;
     let permiteCancelarModal = false;
+
+    async function calcularHashPin(pin) {
+        const data = new TextEncoder().encode(`pezgordo:${pin}`);
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
 
     function aplicarVisibilidadPOS() {
         const pos = document.getElementById('pos-principal');
@@ -265,17 +272,37 @@
             adminToken = data.token;
             esAdminActivo = true;
             sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+            localStorage.setItem(CLAVE_PIN_HASH, await calcularHashPin(pin));
+
             const accion = accionPendienteAdmin;
             accionPendienteAdmin = null;
             aplicarVisibilidadPOS();
             await actualizarIndicadorRed();
+            await sincronizarPendientes();
             await cargarVentasDesdeNube();
 
             if (typeof accion === "function") {
                 accion();
             }
         } catch (_) {
-            errorPin.innerText = "No se pudo verificar el PIN con el servidor.";
+            // Respaldo sin internet usando el PIN guardado previamente en este dispositivo
+            const hashGuardado = localStorage.getItem(CLAVE_PIN_HASH);
+            const hashIngresado = await calcularHashPin(pin);
+
+            if (hashGuardado && hashGuardado === hashIngresado) {
+                adminToken = "offline-session";
+                esAdminActivo = true;
+                sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+                const accion = accionPendienteAdmin;
+                accionPendienteAdmin = null;
+                aplicarVisibilidadPOS();
+                await actualizarIndicadorRed();
+                if (typeof accion === "function") accion();
+            } else if (!hashGuardado) {
+                errorPin.innerText = "Sin internet. Debes entrar una vez con señal para activar el modo offline.";
+            } else {
+                errorPin.innerText = "PIN incorrecto.";
+            }
         } finally {
             btnConfirmar.disabled = false;
         }
@@ -287,6 +314,12 @@
             aplicarVisibilidadPOS();
             return;
         }
+        if (adminToken === "offline-session" || !navigator.onLine) {
+            esAdminActivo = true;
+            aplicarVisibilidadPOS();
+            await actualizarIndicadorRed();
+            return;
+        }
         try {
             const resp = await fetch(`${URL_API_PROD}/api/admin/verify`, {
                 headers: { Authorization: `Bearer ${adminToken}` }
@@ -295,6 +328,7 @@
                 esAdminActivo = true;
                 aplicarVisibilidadPOS();
                 await actualizarIndicadorRed();
+                await sincronizarPendientes();
                 await cargarVentasDesdeNube();
             } else {
                 cerrarSessionAdmin();
@@ -302,6 +336,7 @@
         } catch (_) {
             esAdminActivo = Boolean(adminToken);
             aplicarVisibilidadPOS();
+            await actualizarIndicadorRed();
         }
     }
 
@@ -340,10 +375,7 @@
     });
 
     function setModoApi(modo) {
-        if (modo !== "local" && modo !== "prod") {
-            console.warn('Usa "local" o "prod"');
-            return;
-        }
+        if (modo !== "local" && modo !== "prod") return;
         localStorage.setItem("modo_api_pos", modo);
         location.reload();
     }
@@ -490,7 +522,7 @@
 
         if (!API_BASE_URL || !navigator.onLine) {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Nube sin configurar';
+            txt.innerText = 'Sin señal · Guardando local';
             return;
         }
 
@@ -500,7 +532,7 @@
             txt.innerText = 'Nube conectada';
         } else {
             box.className = 'estado-red estado-offline';
-            txt.innerText = 'Nube sin configurar';
+            txt.innerText = 'Sin conexión a nube · Guardando local';
         }
     }
 
@@ -692,10 +724,12 @@
     }
 
     async function enviarVentaNube(ventaLocal) {
-        if (!usaNube || !API_BASE_URL) return null;
+        if (!usaNube || !API_BASE_URL || !adminToken || adminToken === "offline-session") return null;
         const payload = construirPayloadAPI(ventaLocal);
-        const headers = { 'Content-Type': 'application/json' };
-        if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+        const headers = {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+        };
 
         const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
             method: 'POST',
@@ -707,10 +741,9 @@
     }
 
     async function cargarVentasDesdeNube() {
-        if (!esAdminActivo || !usaNube || !API_BASE_URL || !navigator.onLine) return;
+        if (!esAdminActivo || !usaNube || !API_BASE_URL || !navigator.onLine || adminToken === "offline-session") return;
         try {
-            const headers = {};
-            if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+            const headers = { Authorization: `Bearer ${adminToken}` };
 
             const resp = await fetch(`${API_BASE_URL}/api/ventas`, { headers });
             if (!resp.ok) return;
@@ -753,7 +786,7 @@
     }
 
     async function sincronizarPendientes() {
-        if (!API_BASE_URL || colaPendientesNube.length === 0) {
+        if (!API_BASE_URL || colaPendientesNube.length === 0 || !navigator.onLine || adminToken === "offline-session") {
             await actualizarIndicadorRed();
             return;
         }
@@ -761,6 +794,10 @@
         for (const item of colaPendientesNube) {
             try {
                 const resNube = await enviarVentaNube(item);
+                if (!resNube) {
+                    restantes.push(item);
+                    continue;
+                }
                 const idNube = resNube?.venta?.id;
                 const numComanda = resNube?.venta?.numero_comanda;
                 baseDeDatosLocal = baseDeDatosLocal.map(v => {
@@ -821,8 +858,11 @@
                     if (resNube.venta.numero_comanda) {
                         registroVenta.comanda = resNube.venta.numero_comanda;
                     }
+                    registroVenta.sincronizado = true;
+                } else {
+                    colaPendientesNube.push(registroVenta);
+                    localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
                 }
-                registroVenta.sincronizado = true;
             } catch (err) {
                 colaPendientesNube.push(registroVenta);
                 localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
@@ -913,6 +953,10 @@
 
     window.addEventListener('online', async () => {
         await actualizarIndicadorRed();
+        if (adminToken === "offline-session") {
+            cerrarSessionAdmin();
+            return;
+        }
         await sincronizarPendientes();
         await cargarVentasDesdeNube();
     });

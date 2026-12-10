@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pez-gordo-pos-v2';
+const CACHE_NAME = 'pez-gordo-pos-v3';
 const ARCHIVOS_ESTATICOS = [
     './',
     './index.html',
@@ -32,7 +32,6 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
-    // No cachear peticiones a la API externa; esas ya las maneja localStorage
     if (url.origin !== self.location.origin) return;
 
     event.respondWith(
@@ -44,6 +43,14 @@ self.addEventListener('fetch', (event) => {
                 }
                 return response;
             })
-            .catch(() => caches.match(event.request))
+            .catch(async () => {
+                const exacto = await caches.match(event.request, { ignoreSearch: true });
+                if (exacto) return exacto;
+                if (event.request.mode === 'navigate') {
+                    return url.pathname.includes('dashboard')
+                        ? caches.match('./dashboard.html')
+                        : caches.match('./index.html');
+                }
+            })
     );
 });
