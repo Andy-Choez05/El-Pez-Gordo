@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Dashboard de ventas, ingresos, egresos y platos más vendidos - El Pez Gordo.">
+    <meta name="theme-color" content="#0f172a">
+    <title>El Pez Gordo - Dashboard</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 14px;
+            padding-bottom: 40px;
+        }
+        .oculto { display: none !important; }
+        .wrap { max-width: 960px; margin: 0 auto; }
+
+        /* TOPBAR */
+        .topbar {
+            background: var(--card);
+            padding: 14px 16px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.2rem; }
+        .subtitulo { font-size: 0.82rem; color: var(--muted); }
+        .acciones-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+        .btn {
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-pos { background: #1e293b; color: white; }
+        .btn-sync { background: var(--primary); color: white; }
+        .btn-lock { background: #e2e8f0; color: var(--text); }
+
+        /* FILTROS DE TIEMPO */
+        .filtros {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .btn-rango {
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 11px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        .btn-rango.activo {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* TARJETAS KPI */
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        @media (min-width: 700px) {
+            .kpis { grid-template-columns: repeat(4, 1fr); }
+        }
+        .kpi {
+            background: var(--card);
+            padding: 14px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+        .kpi-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+        .kpi-num {
+            font-size: 1.45rem;
+            font-weight: 800;
+            margin-top: 4px;
+        }
+
+        /* GRID PRINCIPAL DE GRÁFICOS */
+        .grid-dash {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        @media (min-width: 760px) {
+            .grid-dash { grid-template-columns: 1.2fr 1fr; }
+        }
+        .card {
+            background: var(--card);
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+        .card h2 {
+            margin: 0 0 12px 0;
+            font-size: 1.05rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 8px;
+        }
+
+        /* BARRAS DE PLATOS */
+        .bar-item { margin-bottom: 12px; }
+        .bar-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .bar-meta { color: var(--muted); font-weight: 700; white-space: nowrap; }
+        .bar-bg {
+            background: #e2e8f0;
+            height: 11px;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            background: linear-gradient(90deg, #2563eb, #0284c7);
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.3s ease;
+        }
+
+        /* GRÁFICO DÍAS DE LA SEMANA */
+        .dias-chart {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            align-items: end;
+            height: 150px;
+            padding-top: 16px;
+        }
+        .dia-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 100%;
+            gap: 5px;
+        }
+        .dia-monto { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+        .dia-barra {
+            width: 100%;
+            max-width: 32px;
+            background: var(--success);
+            border-radius: 6px 6px 0 0;
+            min-height: 5px;
+            transition: height 0.3s ease;
+        }
+        .dia-nombre { font-size: 0.8rem; font-weight: 700; }
+
+        /* FORMULARIO EGRESOS */
+        .form-egreso {
+            display: grid;
+            grid-template-columns: 1fr 110px auto;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .form-egreso input {
+            padding: 9px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            min-width: 0;
+        }
+        .btn-gasto {
+            background: var(--warning);
+            color: white;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lista-egresos { max-height: 220px; overflow-y: auto; }
+        .egreso-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.88rem;
+            gap: 8px;
+        }
+        .btn-del-egreso {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-weight: 700;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+
+        /* MODAL LOGIN */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.abierto { display: flex; }
+        .modal-card {
+            background: white;
+            width: 100%;
+            max-width: 360px;
+            padding: 20px;
+            border-radius: 12px;
+        }
+        .modal-card h3 { margin: 0 0 8px 0; }
+        .modal-card p { margin: 0 0 12px 0; font-size: 0.9rem; color: var(--muted); }
+        .modal-card input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+        .modal-error { color: var(--danger); font-size: 0.85rem; min-height: 18px; margin-bottom: 8px; }
+        .btn-login {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 11px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-dashboard" class="wrap oculto">
+    <div class="topbar">
+        <div>
+            <h1>El Pez Gordo · Dashboard</h1>
+            <div class="subtitulo" id="estado-fuente">Cargando datos...</div>
+        </div>
+        <div class="acciones-top">
+            <a href="./index.html" class="btn btn-pos">← Volver a Caja POS</a>
+            <button type="button" class="btn btn-sync" onclick="recargarDatosNube()">↻ Actualizar Nube</button>
+            <button type="button" class="btn btn-lock" onclick="cerrarSesion()">🔒 Bloquear</button>
+        </div>
+    </div>
+
+    <div class="filtros">
+        <button type="button" class="btn-rango activo" data-rango="dia" onclick="cambiarRango('dia')">Hoy</button>
+        <button type="button" class="btn-rango" data-rango="semana" onclick="cambiarRango('semana')">Esta Semana</button>
+        <button type="button" class="btn-rango" data-rango="mes" onclick="cambiarRango('mes')">Este Mes</button>
+    </div>
+
+    <div class="kpis">
+        <div class="kpi">
+            <div class="kpi-label">Pedidos</div>
+            <div class="kpi-num" id="kpi-pedidos" style="color: var(--primary);">0</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Ingresos</div>
+            <div class="kpi-num" id="kpi-ingresos" style="color: var(--success);">$0.00</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Egresos</div>
+            <div class="kpi-num" id="kpi-egresos" style="color: var(--danger);">$0.00</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Ganancia Neta</div>
+            <div class="kpi-num" id="kpi-neto">$0.00</div>
+        </div>
+    </div>
+
+    <div class="grid-dash">
+        <div class="card">
+            <h2 id="titulo-platos">Platos más vendidos (Hoy)</h2>
+            <div id="contenedor-platos"></div>
+        </div>
+
+        <div class="card">
+            <h2>Ventas por día de la semana</h2>
+            <div id="contenedor-dias" class="dias-chart"></div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+        <h2>Control de Egresos / Gastos</h2>
+        <form class="form-egreso" onsubmit="agregarEgreso(event)">
+            <input type="text" id="input-egreso-desc" placeholder="Descripción (ej: camarón, hielo, limones)" required>
+            <input type="number" id="input-egreso-monto" placeholder="$ 0.00" step="0.01" min="0.01" required>
+            <button type="submit" class="btn-gasto">+ Registrar</button>
+        </form>
+        <div id="lista-egresos" class="lista-egresos"></div>
+    </div>
+</div>
+
+<!-- MODAL DE ACCESO ADMIN -->
+<div id="modal-login" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-login">
+    <div class="modal-card">
+        <h3 id="titulo-login">El Pez Gordo · Dashboard</h3>
+        <p>Ingresa tu PIN de administrador para ver las estadísticas.</p>
+        <input type="password" id="input-pin" placeholder="PIN de administrador" autocomplete="off">
+        <div id="error-pin" class="modal-error"></div>
+        <button type="button" id="btn-entrar" class="btn-login" onclick="iniciarSesion()">Abrir Dashboard</button>
+    </div>
+</div>
+
+<script>
+    const URL_API_PROD = "https://el-pez-gordo-api.onrender.com";
+    const CLAVE_TOKEN_ADMIN = "admin_token_pos";
+    const CLAVE_VENTAS = "bd_ventas_pos";
+    const CLAVE_EGRESOS = "bd_egresos_pos";
+
+    let adminToken = sessionStorage.getItem(CLAVE_TOKEN_ADMIN) || "";
+    let ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+    let egresos = JSON.parse(localStorage.getItem(CLAVE_EGRESOS)) || [];
+    let rangoActual = "dia";
+
+    function obtenerFechaHoraLocal(dateObj = new Date()) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const fecha = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
+        const hora = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+        return { fecha, hora };
+    }
+
+    function mostrarDashboard(visible) {
+        const app = document.getElementById("app-dashboard");
+        const modal = document.getElementById("modal-login");
+        if (visible) {
+            app.classList.remove("oculto");
+            modal.classList.remove("abierto");
+        } else {
+            app.classList.add("oculto");
+            modal.classList.add("abierto");
+            const input = document.getElementById("input-pin");
+            input.value = "";
+            setTimeout(() => input.focus(), 50);
+        }
+    }
+
+    function cerrarSesion() {
+        adminToken = "";
+        sessionStorage.removeItem(CLAVE_TOKEN_ADMIN);
+        mostrarDashboard(false);
+    }
+
+    async function iniciarSesion() {
+        const pin = document.getElementById("input-pin").value.trim();
+        const err = document.getElementById("error-pin");
+        const btn = document.getElementById("btn-entrar");
+
+        if (!pin) {
+            err.textContent = "Escribe tu PIN de administrador.";
+            return;
+        }
+
+        btn.disabled = true;
+        err.textContent = "";
+
+        try {
+            const resp = await fetch(`${URL_API_PROD}/api/admin/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pin })
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (!resp.ok || !data.ok || !data.token) {
+                err.textContent = data.error || "PIN incorrecto.";
+                return;
+            }
+
+            adminToken = data.token;
+            sessionStorage.setItem(CLAVE_TOKEN_ADMIN, adminToken);
+            mostrarDashboard(true);
+            await recargarDatosNube();
+            renderizarTodo();
+        } catch (_) {
+            err.textContent = "Sin conexión con el servidor para validar el PIN.";
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function verificarSesion() {
+        if (!adminToken) {
+            mostrarDashboard(false);
+            return;
+        }
+        try {
+            const resp = await fetch(`${URL_API_PROD}/api/admin/verify`, {
+                headers: { Authorization: `Bearer ${adminToken}` }
+            });
+            if (resp.ok) {
+                mostrarDashboard(true);
+                await recargarDatosNube();
+                renderizarTodo();
+            } else {
+                cerrarSesion();
+            }
+        } catch (_) {
+            // Si está offline pero ya tenía sesión activa en esta pestaña, permite ver datos locales
+            mostrarDashboard(true);
+            document.getElementById("estado-fuente").textContent = "Modo sin conexión (datos guardados en dispositivo)";
+            renderizarTodo();
+        }
+    }
+
+    async function recargarDatosNube() {
+        const estadoEl = document.getElementById("estado-fuente");
+        const modo = localStorage.getItem("modo_api_pos") || "local";
+
+        if (modo !== "prod" || !navigator.onLine || !adminToken) {
+            ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+            estadoEl.textContent = modo === "prod"
+                ? "Mostrando respaldo local (sin conexión a nube)"
+                : "Modo BD Local activo";
+            renderizarTodo();
+            return;
+        }
+
+        try {
+            estadoEl.textContent = "Sincronizando con BD nube...";
+            const resp = await fetch(`${URL_API_PROD}/api/ventas`, {
+                headers: { Authorization: `Bearer ${adminToken}` }
+            });
+            if (!resp.ok) throw new Error("Error al consultar ventas");
+            const data = await resp.json();
+
+            if (data && data.ok && Array.isArray(data.ventas)) {
+                const ventasNube = data.ventas.map(v => {
+                    const snap = {};
+                    if (Array.isArray(v.items)) {
+                        v.items.forEach(it => {
+                            snap[it.producto_nombre] = {
+                                precio: Number(it.precio_unitario) || 0,
+                                cantidad: Number(it.cantidad) || 1
+                            };
+                        });
+                    }
+                    return {
+                        idNube: v.id,
+                        fecha: String(v.fecha || "").slice(0, 10),
+                        hora: String(v.hora || "").slice(0, 5),
+                        comanda: v.numero_comanda,
+                        nota: v.nota || "",
+                        detalles: v.detalles || "",
+                        total: Number(v.total) || 0,
+                        itemsSnapshot: snap,
+                        sincronizado: true
+                    };
+                });
+
+                const localesActuales = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+                const idsNube = new Set(ventasNube.map(v => v.idNube));
+                const pendientes = localesActuales.filter(v => !v.sincronizado || !v.idNube || !idsNube.has(v.idNube));
+
+                ventas = [...ventasNube.reverse(), ...pendientes];
+                localStorage.setItem(CLAVE_VENTAS, JSON.stringify(ventas));
+                estadoEl.textContent = "Conectado a BD Nube · Datos actualizados";
+            }
+        } catch (_) {
+            ventas = JSON.parse(localStorage.getItem(CLAVE_VENTAS)) || [];
+            estadoEl.textContent = "No se pudo actualizar desde nube · Mostrando datos locales";
+        }
+        renderizarTodo();
+    }
+
+    function cambiarRango(rango) {
+        rangoActual = rango;
+        document.querySelectorAll(".btn-rango").forEach(btn => {
+            btn.classList.toggle("activo", btn.dataset.rango === rango);
+        });
+        renderizarTodo();
+    }
+
+    function filtrarPorRango(lista, rango) {
+        const ahora = new Date();
+        const { fecha: hoy } = obtenerFechaHoraLocal(ahora);
+        const mesActual = hoy.slice(0, 7);
+
+        const inicioSemana = new Date(ahora);
+        const dia = inicioSemana.getDay();
+        const diffLunes = dia === 0 ? -6 : 1 - dia;
+        inicioSemana.setDate(inicioSemana.getDate() + diffLunes);
+        inicioSemana.setHours(0, 0, 0, 0);
+
+        return lista.filter(item => {
+            if (!item.fecha) return false;
+            if (rango === "dia") return item.fecha === hoy;
+            if (rango === "mes") return item.fecha.startsWith(mesActual);
+            if (rango === "semana") {
+                const [y, m, d] = item.fecha.split("-").map(Number);
+                const f = new Date(y, m - 1, d);
+                return f >= inicioSemana && f <= ahora;
+            }
+            return true;
+        });
+    }
+
+    function obtenerItemsVenta(venta) {
+        const items = [];
+        if (venta.itemsSnapshot && Object.keys(venta.itemsSnapshot).length > 0) {
+            for (const [nombre, info] of Object.entries(venta.itemsSnapshot)) {
+                const cant = Number(info.cantidad) || 0;
+                const precio = Number(info.precio) || 0;
+                items.push({ nombre, cantidad: cant, total: cant * precio });
+            }
+            return items;
+        }
+        if (venta.detalles) {
+            venta.detalles.split(",").forEach(seg => {
+                const m = seg.trim().match(/^(\d+)x\s+(.+)$/i);
+                if (m) {
+                    items.push({ nombre: m[2].trim(), cantidad: Number(m[1]), total: 0 });
+                }
+            });
+        }
+        return items;
+    }
+
+    function agregarEgreso(e) {
+        e.preventDefault();
+        const descEl = document.getElementById("input-egreso-desc");
+        const montoEl = document.getElementById("input-egreso-monto");
+        const descripcion = descEl.value.trim();
+        const monto = parseFloat(montoEl.value);
+
+        if (!descripcion || isNaN(monto) || monto <= 0) return;
+
+        const { fecha, hora } = obtenerFechaHoraLocal(new Date());
+        egresos.unshift({
+            id: Date.now(),
+            fecha,
+            hora,
+            descripcion,
+            monto: +monto.toFixed(2)
+        });
+        localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+
+        descEl.value = "";
+        montoEl.value = "";
+        renderizarTodo();
+    }
+
+    function eliminarEgreso(id) {
+        egresos = egresos.filter(e => e.id !== id);
+        localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
+        renderizarTodo();
+    }
+
+    function renderizarTodo() {
+        const ventasRango = filtrarPorRango(ventas, rangoActual);
+        const egresosRango = filtrarPorRango(egresos, rangoActual);
+
+        const totalIngresos = ventasRango.reduce((s, v) => s + (Number(v.total) || 0), 0);
+        const totalEgresos = egresosRango.reduce((s, e) => s + (Number(e.monto) || 0), 0);
+        const ganancia = totalIngresos - totalEgresos;
+
+        document.getElementById("kpi-pedidos").textContent = String(ventasRango.length);
+        document.getElementById("kpi-ingresos").textContent = `$${totalIngresos.toFixed(2)}`;
+        document.getElementById("kpi-egresos").textContent = `$${totalEgresos.toFixed(2)}`;
+
+        const netoEl = document.getElementById("kpi-neto");
+        netoEl.textContent = `$${ganancia.toFixed(2)}`;
+        netoEl.style.color = ganancia >= 0 ? "var(--success)" : "var(--danger)";
+
+        const titulos = { dia: "Hoy", semana: "Esta Semana", mes: "Este Mes" };
+        document.getElementById("titulo-platos").textContent = `Platos más vendidos (${titulos[rangoActual]})`;
+
+        // 1. Ranking de platos
+        const mapaPlatos = {};
+        ventasRango.forEach(v => {
+            obtenerItemsVenta(v).forEach(({ nombre, cantidad, total }) => {
+                if (!mapaPlatos[nombre]) mapaPlatos[nombre] = { cantidad: 0, total: 0 };
+                mapaPlatos[nombre].cantidad += cantidad;
+                mapaPlatos[nombre].total += total;
+            });
+        });
+
+        const ranking = Object.entries(mapaPlatos).sort((a, b) => b[1].cantidad - a[1].cantidad);
+        const contPlatos = document.getElementById("contenedor-platos");
+        contPlatos.innerHTML = "";
+
+        if (ranking.length === 0) {
+            contPlatos.innerHTML = '<p style="color:#64748b; text-align:center; font-size:0.9rem;">No hay ventas registradas en este período.</p>';
+        } else {
+            const maxUnidad = ranking[0][1].cantidad || 1;
+            ranking.forEach(([nombre, stats]) => {
+                const pct = Math.round((stats.cantidad / maxUnidad) * 100);
+                const item = document.createElement("div");
+                item.className = "bar-item";
+
+                const head = document.createElement("div");
+                head.className = "bar-head";
+
+                const spanNom = document.createElement("span");
+                spanNom.textContent = nombre;
+
+                const spanMeta = document.createElement("span");
+                spanMeta.className = "bar-meta";
+                spanMeta.textContent = stats.total > 0
+                    ? `${stats.cantidad} und. ($${stats.total.toFixed(2)})`
+                    : `${stats.cantidad} und.`;
+
+                head.append(spanNom, spanMeta);
+
+                const bg = document.createElement("div");
+                bg.className = "bar-bg";
+                const fill = document.createElement("div");
+                fill.className = "bar-fill";
+                fill.style.width = `${pct}%`;
+                bg.appendChild(fill);
+
+                item.append(head, bg);
+                contPlatos.appendChild(item);
+            });
+        }
+
+        // 2. Gráfico por día de la semana (Lun - Dom)
+        const dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+        const sumaDias = [0, 0, 0, 0, 0, 0, 0];
+
+        ventasRango.forEach(v => {
+            if (!v.fecha) return;
+            const [y, m, d] = v.fecha.split("-").map(Number);
+            const day = new Date(y, m - 1, d).getDay();
+            const idx = day === 0 ? 6 : day - 1;
+            sumaDias[idx] += Number(v.total) || 0;
+        });
+
+        const maxDia = Math.max(...sumaDias, 1);
+        const contDias = document.getElementById("contenedor-dias");
+        contDias.innerHTML = "";
+
+        sumaDias.forEach((valor, i) => {
+            const col = document.createElement("div");
+            col.className = "dia-col";
+
+            const lblVal = document.createElement("div");
+            lblVal.className = "dia-monto";
+            lblVal.textContent = valor > 0 ? `$${valor.toFixed(0)}` : "";
+
+            const barra = document.createElement("div");
+            barra.className = "dia-barra";
+            const px = Math.max(5, Math.round((valor / maxDia) * 95));
+            barra.style.height = `${px}px`;
+            if (valor === 0) barra.style.background = "#cbd5e1";
+
+            const lblDia = document.createElement("div");
+            lblDia.className = "dia-nombre";
+            lblDia.textContent = dias[i];
+
+            col.append(lblVal, barra, lblDia);
+            contDias.appendChild(col);
+        });
+
+        // 3. Lista de egresos del rango
+        const listaEg = document.getElementById("lista-egresos");
+        listaEg.innerHTML = "";
+        if (egresosRango.length === 0) {
+            listaEg.innerHTML = '<p style="color:#64748b; text-align:center; font-size:0.88rem;">Sin gastos registrados en este período.</p>';
+        } else {
+            egresosRango.forEach(eg => {
+                const row = document.createElement("div");
+                row.className = "egreso-row";
+
+                const info = document.createElement("span");
+                info.textContent = `${eg.fecha} · ${eg.descripcion}`;
+
+                const derecha = document.createElement("span");
+                derecha.style.fontWeight = "700";
+                derecha.style.color = "var(--danger)";
+                derecha.textContent = `-$${Number(eg.monto).toFixed(2)} `;
+
+                const btnDel = document.createElement("button");
+                btnDel.className = "btn-del-egreso";
+                btnDel.title = "Eliminar gasto";
+                btnDel.textContent = "✕";
+                btnDel.onclick = () => eliminarEgreso(eg.id);
+
+                derecha.appendChild(btnDel);
+                row.append(info, derecha);
+                listaEg.appendChild(row);
+            });
+        }
+    }
+
+    document.getElementById("input-pin").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") iniciarSesion();
+    });
+
+    verificarSesion();
+</script>
+</body>
+</html>
