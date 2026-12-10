@@ -25,7 +25,7 @@ app.use(
       }
       return callback(new Error('Origen no permitido por CORS'));
     },
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-pos-token', 'x-admin-token'],
   })
 );
@@ -409,7 +409,6 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
     const efectivoRedondeado = Number(efectivoNum.toFixed(2));
     const vueltoRedondeado = Number(vueltoNum.toFixed(2));
 
-    // Si se ingresa efectivo recibido, validar que alcance y que el vuelto sea coherente
     if (efectivoRedondeado > 0) {
       if (efectivoRedondeado + 0.009 < totalCalculado) {
         return res.status(400).json({
@@ -525,7 +524,97 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
   }
 });
 
-// Ruta administrativa de ejemplo protegida (puedes usarla para acciones de Admin en BD)
+// Listar egresos recientes - Protegido con exigirAdmin
+app.get('/api/egresos', exigirAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, fecha, hora, descripcion, monto, creado_en
+       FROM egresos
+       ORDER BY id DESC
+       LIMIT 200`
+    );
+    return res.json({ ok: true, egresos: rows });
+  } catch (err) {
+    console.error('Error en GET /api/egresos:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'No se pudieron obtener los egresos',
+    });
+  }
+});
+
+// Registrar un nuevo egreso - Protegido con exigirAdmin
+app.post('/api/egresos', exigirAdmin, async (req, res) => {
+  try {
+    const { fecha, hora, descripcion = '', monto } = req.body || {};
+    const descLimpia = String(descripcion).trim().slice(0, 255);
+    const montoNum = Number(monto);
+
+    if (!descLimpia) {
+      return res.status(400).json({ ok: false, error: 'La descripción es obligatoria' });
+    }
+    if (!Number.isFinite(montoNum) || montoNum <= 0 || montoNum > 100000) {
+      return res.status(400).json({ ok: false, error: 'Monto de egreso inválido' });
+    }
+
+    const ahora = new Date();
+    const fechaRaw = fecha ? String(fecha).trim() : '';
+    const horaRaw = hora ? String(hora).trim() : '';
+
+    const fechaStr = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)
+      ? fechaRaw
+      : ahora.toISOString().slice(0, 10);
+
+    const horaStr = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(horaRaw)
+      ? (horaRaw.length === 5 ? `${horaRaw}:00` : horaRaw)
+      : ahora.toTimeString().slice(0, 8);
+
+    const montoRedondeado = Number(montoNum.toFixed(2));
+
+    const [result] = await pool.query(
+      `INSERT INTO egresos (fecha, hora, descripcion, monto) VALUES (?, ?, ?, ?)`,
+      [fechaStr, horaStr, descLimpia, montoRedondeado]
+    );
+
+    return res.status(201).json({
+      ok: true,
+      egreso: {
+        id: result.insertId,
+        fecha: fechaStr,
+        hora: horaStr.slice(0, 5),
+        descripcion: descLimpia,
+        monto: montoRedondeado,
+      },
+    });
+  } catch (err) {
+    console.error('Error en POST /api/egresos:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'No se pudo registrar el egreso',
+    });
+  }
+});
+
+// Eliminar un egreso por ID - Protegido con exigirAdmin
+app.delete('/api/egresos/:id', exigirAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, error: 'ID inválido' });
+    }
+
+    await pool.query('DELETE FROM egresos WHERE id = ?', [id]);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Error en DELETE /api/egresos/:id:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'No se pudo eliminar el egreso',
+    });
+  }
+});
+
+// Ruta administrativa de ejemplo protegida
 app.get('/api/admin/resumen', exigirAdmin, async (req, res) => {
   try {
     const [rows] = await pool.query(
