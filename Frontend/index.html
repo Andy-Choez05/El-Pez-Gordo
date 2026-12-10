@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Caja POS, comandas y reporte de ventas para El Pez Gordo con soporte local y en la nube.">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#2563eb">
     <title>El Pez Gordo - Caja POS</title>
@@ -46,7 +47,7 @@
         .btn-prod { background: var(--primary); color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: 0.1s; line-height: 1.3; }
         .btn-prod:active { transform: scale(0.95); }
 
-        .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+        .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; gap: 8px; }
         .controles { display: flex; gap: 10px; align-items: center; }
         .btn-ctrl { background: #e2e8f0; border: none; padding: 5px 15px; font-size: 1.2rem; border-radius: 5px; cursor: pointer; font-weight: bold; }
         .btn-ctrl.restar { color: var(--danger); }
@@ -97,6 +98,7 @@
                     <button id="btn-bd-local" class="btn-mini btn-modo" onclick="solicitarCambioModo('local')">BD local</button>
                     <button id="btn-bd-nube" class="btn-mini btn-modo" onclick="solicitarCambioModo('prod')">BD nube</button>
                     <button class="btn-mini" onclick="sincronizarPendientes()">Sincronizar (<span id="cant-pendientes">0</span>)</button>
+                    <a href="./dashboard.html" class="btn-mini" style="text-decoration:none; background:#0284c7;">📊 Dashboard</a>
                     <button id="btn-admin" class="btn-mini btn-admin" onclick="gestionarBotonAdmin()">🔓 Admin (Bloquear)</button>
                 </div>
             </div>
@@ -112,11 +114,11 @@
             <div id="carrito-lista"></div>
             <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
 
-            <label style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
+            <label for="nota-pedido" style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
             <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
 
             <div class="caja-vuelto">
-                <label style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
+                <label for="pago-cliente" style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
                 <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="calcularVuelto()">
                 <div style="margin-top: 10px; font-size: 1.2rem; font-weight: bold; color: var(--text);">
                     Vuelto: <span id="vuelto-cliente" style="color: var(--danger);">$0.00</span>
@@ -579,24 +581,52 @@
         let total = 0;
         lista.innerHTML = '';
 
-        if (Object.keys(orden.items).length === 0) {
-            lista.innerHTML = '<p style="color: #64748b; text-align: center;">No hay productos</p>';
+        const entradas = Object.entries(orden.items);
+        if (entradas.length === 0) {
+            const vacio = document.createElement('p');
+            vacio.style.cssText = 'color: #64748b; text-align: center;';
+            vacio.textContent = 'No hay productos';
+            lista.appendChild(vacio);
             document.getElementById('btn-facturar').disabled = true;
         } else {
             document.getElementById('btn-facturar').disabled = false;
-            for (let [nombre, datos] of Object.entries(orden.items)) {
-                let subtotal = datos.precio * datos.cantidad;
+            entradas.forEach(([nombre, datos]) => {
+                const subtotal = datos.precio * datos.cantidad;
                 total += subtotal;
-                lista.innerHTML += `
-                    <div class="item-carrito">
-                        <div><strong>${nombre}</strong> (x${datos.cantidad})<br><small>$${subtotal.toFixed(2)}</small></div>
-                        <div class="controles">
-                            <button class="btn-ctrl restar" onclick="restarItem('${nombre}')">-</button>
-                            <span style="font-weight: bold; width: 20px; text-align: center;">${datos.cantidad}</span>
-                            <button class="btn-ctrl sumar" onclick="agregarItem('${nombre}', ${datos.precio})">+</button>
-                        </div>
-                    </div>`;
-            }
+
+                const fila = document.createElement('div');
+                fila.className = 'item-carrito';
+
+                const info = document.createElement('div');
+                const strong = document.createElement('strong');
+                strong.textContent = nombre;
+                const cantTexto = document.createTextNode(` (x${datos.cantidad})`);
+                const br = document.createElement('br');
+                const small = document.createElement('small');
+                small.textContent = `$${subtotal.toFixed(2)}`;
+                info.append(strong, cantTexto, br, small);
+
+                const controles = document.createElement('div');
+                controles.className = 'controles';
+
+                const btnRestar = document.createElement('button');
+                btnRestar.className = 'btn-ctrl restar';
+                btnRestar.textContent = '-';
+                btnRestar.onclick = () => restarItem(nombre);
+
+                const cantSpan = document.createElement('span');
+                cantSpan.style.cssText = 'font-weight: bold; width: 20px; text-align: center;';
+                cantSpan.textContent = String(datos.cantidad);
+
+                const btnSumar = document.createElement('button');
+                btnSumar.className = 'btn-ctrl sumar';
+                btnSumar.textContent = '+';
+                btnSumar.onclick = () => agregarItem(nombre, datos.precio);
+
+                controles.append(btnRestar, cantSpan, btnSumar);
+                fila.append(info, controles);
+                lista.appendChild(fila);
+            });
         }
         document.getElementById('total-precio').innerText = total.toFixed(2);
         calcularVuelto();
