@@ -25,6 +25,48 @@
         @media (min-width: 600px) { .container { grid-template-columns: 1fr 1fr; } }
         .pos-oculto { display: none !important; }
 
+        /* Identidad visual de El Pez Gordo */
+        .brand-header {
+            background: linear-gradient(135deg, #0b3b69 0%, #1e3a8a 58%, #1d4ed8 100%);
+            border-bottom: 3px solid #f59e0b;
+            border-radius: 12px;
+            padding: 10px 14px;
+            box-shadow: 0 3px 10px rgba(11, 59, 105, 0.16);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            box-sizing: border-box;
+        }
+        .brand-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            box-sizing: border-box;
+            flex: 0 0 48px;
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            background: #fff;
+            object-fit: contain;
+        }
+        .brand-copy { min-width: 0; }
+        .brand-title {
+            margin: 0;
+            color: #facc15;
+            font-size: clamp(0.98rem, 2.5vw, 1.2rem);
+            font-weight: 800;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+        .brand-subtitle { margin-top: 4px; color: #e0ecff; font-size: 0.82rem; line-height: 1.3; }
+        .modal-brand { display: flex; justify-content: center; margin-bottom: 12px; }
+        .modal-brand .brand-logo { width: 48px; height: 48px; }
+        .brand-header { max-width: 800px; margin: 0 auto 12px; }
+        @media (max-width: 420px) {
+            .brand-header { padding: 10px; gap: 8px; }
+        }
+
         .panel { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
 
@@ -117,6 +159,15 @@
 <body>
 
 <div id="pos-principal" class="pos-oculto">
+    <header class="brand-header">
+        <div class="brand-identity">
+            <img class="brand-logo" src="./assets/icons/logo.png" width="48" height="48" alt="Logo de El Pez Gordo">
+            <div class="brand-copy">
+                <h1 class="brand-title">EL PEZ GORDO</h1>
+                <div class="brand-subtitle">Punto de Venta · Caja Principal</div>
+            </div>
+        </div>
+    </header>
     <div class="container">
         <div class="panel">
             <div id="estado-conexion" class="estado-red estado-online">
@@ -176,6 +227,9 @@
 <!-- PANTALLA INICIAL DE ACCESO ADMIN -->
 <div id="modal-admin" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
     <div class="modal-card">
+        <div class="modal-brand">
+            <img class="brand-logo" src="./assets/icons/logo.png" width="48" height="48" alt="Logo de El Pez Gordo">
+        </div>
         <h3 id="titulo-modal-admin">El Pez Gordo · Acceso Admin</h3>
         <p id="desc-modal-admin">Ingresa tu PIN de administrador para abrir la caja POS.</p>
         <input type="password" id="input-pin-admin" class="input-text" style="margin-bottom: 6px;" placeholder="PIN de administrador" autocomplete="off">
@@ -913,26 +967,54 @@
     function renderizarHistorial() {
         const divHistorial = document.getElementById('historial');
         let totalGeneral = 0;
-        divHistorial.innerHTML = '';
+        divHistorial.textContent = '';
 
         if (baseDeDatosLocal.length === 0) {
-            divHistorial.innerHTML = '<p style="text-align:center; color:#64748b;">No hay ventas registradas.</p>';
+            const mensaje = document.createElement('p');
+            mensaje.style.textAlign = 'center';
+            mensaje.style.color = '#64748b';
+            mensaje.textContent = 'No hay ventas registradas.';
+            divHistorial.appendChild(mensaje);
         }
 
+        // Todos los datos de las ventas se insertan como texto, nunca como HTML.
+        const fragmento = document.createDocumentFragment();
         baseDeDatosLocal.slice().reverse().forEach(venta => {
             totalGeneral += Number(venta.total) || 0;
-            let mostrarNota = venta.nota ? `<div class="registro-nota">📝 ${venta.nota}</div>` : "";
-            let badgeNube = venta.sincronizado ? "☁️" : "📱";
-            divHistorial.innerHTML += `
-                <div class="registro">
-                    <div class="registro-header">
-                        <span>${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.fecha} ${venta.hora}</span>
-                        <span style="color: var(--success);">$${Number(venta.total).toFixed(2)}</span>
-                    </div>
-                    <div style="font-size: 0.9rem; margin-bottom: 3px;">${venta.detalles}</div>
-                    ${mostrarNota}
-                </div>`;
+            const badgeNube = venta.sincronizado ? "☁️" : "📱";
+
+            const registro = document.createElement('div');
+            registro.className = 'registro';
+
+            const cabecera = document.createElement('div');
+            cabecera.className = 'registro-header';
+
+            const identificacion = document.createElement('span');
+            identificacion.textContent = `${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.fecha} ${venta.hora}`;
+
+            const importe = document.createElement('span');
+            importe.style.color = 'var(--success)';
+            importe.textContent = `$${Number(venta.total).toFixed(2)}`;
+
+            cabecera.append(identificacion, importe);
+            registro.appendChild(cabecera);
+
+            const detalles = document.createElement('div');
+            detalles.style.fontSize = '0.9rem';
+            detalles.style.marginBottom = '3px';
+            detalles.textContent = venta.detalles ?? '';
+            registro.appendChild(detalles);
+
+            if (venta.nota) {
+                const nota = document.createElement('div');
+                nota.className = 'registro-nota';
+                nota.textContent = `📝 ${venta.nota}`;
+                registro.appendChild(nota);
+            }
+
+            fragmento.appendChild(registro);
         });
+        divHistorial.appendChild(fragmento);
 
         document.getElementById('total-dia').innerText = "$" + totalGeneral.toFixed(2);
     }

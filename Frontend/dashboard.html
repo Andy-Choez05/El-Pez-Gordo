@@ -4,13 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Dashboard de ventas, ingresos, egresos y platos más vendidos - El Pez Gordo.">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#0b3b69">
     <link rel="icon" type="image/png" href="./assets/icons/logo.png">
     <link rel="apple-touch-icon" href="./assets/icons/logo.png">
-    <title>El Pez Gordo - Dashboard</title>
+    <title>El Pez Gordo · Dashboard</title>
     <style>
         :root {
-            --primary: #2563eb;
+            --primary: #0284c7;
+            --navy: #0b3b69;
+            --gold: #f59e0b;
+            --gold-text: #facc15;
             --success: #16a34a;
             --danger: #dc2626;
             --warning: #d97706;
@@ -33,10 +36,12 @@
         .wrap { max-width: 960px; margin: 0 auto; }
 
         .topbar {
-            background: var(--card);
+            background: linear-gradient(135deg, #0b3b69 0%, #1e3a8a 100%);
+            color: #ffffff;
             padding: 14px 16px;
             border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 3px 10px rgba(11, 59, 105, 0.16);
+            border-bottom: 3px solid var(--gold);
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -44,8 +49,21 @@
             flex-wrap: wrap;
             margin-bottom: 16px;
         }
-        .topbar h1 { margin: 0; font-size: 1.2rem; }
-        .subtitulo { font-size: 0.82rem; color: var(--muted); }
+        .brand-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-logo-dash {
+            width: 46px;
+            height: 46px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 2px solid var(--gold);
+            flex-shrink: 0;
+        }
+        .topbar h1 { margin: 0; font-size: 1.15rem; color: var(--gold-text); }
+        .subtitulo { font-size: 0.82rem; color: #e2e8f0; }
         .acciones-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
         .btn {
@@ -60,7 +78,7 @@
             align-items: center;
             gap: 5px;
         }
-        .btn-pos { background: #1e293b; color: white; }
+        .btn-pos { background: #0f172a; color: var(--gold-text); border: 1px solid var(--gold); }
         .btn-sync { background: var(--primary); color: white; }
         .btn-lock { background: #e2e8f0; color: var(--text); }
 
@@ -84,9 +102,9 @@
             cursor: pointer;
         }
         .btn-rango.activo {
-            background: var(--primary);
-            color: white;
-            border-color: var(--primary);
+            background: var(--navy);
+            color: var(--gold-text);
+            border-color: var(--gold);
         }
         .input-mes {
             grid-column: 1 / -1;
@@ -104,8 +122,8 @@
             .input-mes { grid-column: auto; }
         }
         .input-mes.activo {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+            border-color: var(--navy);
+            box-shadow: 0 0 0 2px rgba(11, 59, 105, 0.25);
         }
 
         .kpis {
@@ -173,7 +191,7 @@
             overflow: hidden;
         }
         .bar-fill {
-            background: linear-gradient(90deg, #2563eb, #0284c7);
+            background: linear-gradient(90deg, #0b3b69, #0284c7);
             height: 100%;
             border-radius: 999px;
             transition: width 0.3s ease;
@@ -251,7 +269,7 @@
             display: none;
             position: fixed;
             inset: 0;
-            background: #0f172a;
+            background: #0b3b69;
             z-index: 999;
             align-items: center;
             justify-content: center;
@@ -264,8 +282,19 @@
             max-width: 360px;
             padding: 20px;
             border-radius: 12px;
+            border-top: 4px solid var(--gold);
+            text-align: center;
         }
-        .modal-card h3 { margin: 0 0 8px 0; }
+        .modal-logo {
+            width: 64px;
+            height: 64px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 2px solid var(--gold);
+            margin: 0 auto 10px auto;
+            display: block;
+        }
+        .modal-card h3 { margin: 0 0 8px 0; color: var(--navy); }
         .modal-card p { margin: 0 0 12px 0; font-size: 0.9rem; color: var(--muted); }
         .modal-card input {
             width: 100%;
@@ -274,13 +303,14 @@
             border-radius: 8px;
             font-size: 1rem;
             margin-bottom: 8px;
+            text-align: center;
         }
         .modal-error { color: var(--danger); font-size: 0.85rem; min-height: 18px; margin-bottom: 8px; }
         .btn-login {
             width: 100%;
-            background: var(--primary);
-            color: white;
-            border: none;
+            background: var(--navy);
+            color: var(--gold-text);
+            border: 1px solid var(--gold);
             padding: 11px;
             border-radius: 8px;
             font-weight: 700;
@@ -293,9 +323,12 @@
 
 <div id="app-dashboard" class="wrap oculto">
     <div class="topbar">
-        <div>
-            <h1>El Pez Gordo · Dashboard</h1>
-            <div class="subtitulo" id="estado-fuente">Cargando datos...</div>
+        <div class="brand-top">
+            <img src="./assets/icons/logo.png" alt="Logo El Pez Gordo" class="brand-logo-dash">
+            <div>
+                <h1>El Pez Gordo · Dashboard</h1>
+                <div class="subtitulo" id="estado-fuente">Cargando datos...</div>
+            </div>
         </div>
         <div class="acciones-top">
             <a href="./index.html" class="btn btn-pos">← Volver a Caja POS</a>
@@ -314,7 +347,7 @@
     <div class="kpis">
         <div class="kpi">
             <div class="kpi-label">Pedidos</div>
-            <div class="kpi-num" id="kpi-pedidos" style="color: var(--primary);">0</div>
+            <div class="kpi-num" id="kpi-pedidos" style="color: var(--navy);">0</div>
         </div>
         <div class="kpi">
             <div class="kpi-label">Ingresos</div>
@@ -356,6 +389,7 @@
 <!-- MODAL DE ACCESO ADMIN -->
 <div id="modal-login" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-login">
     <div class="modal-card">
+        <img src="./assets/icons/logo.png" alt="Logo El Pez Gordo" class="modal-logo">
         <h3 id="titulo-login">El Pez Gordo · Dashboard</h3>
         <p>Ingresa tu PIN de administrador para ver las estadísticas.</p>
         <input type="password" id="input-pin" placeholder="PIN de administrador" autocomplete="off">
