@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icons/logo.png">
     <link rel="apple-touch-icon" href="./assets/icons/logo.png">
     <title>El Pez Gordo · Dashboard</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <style>
         :root {
             --primary: #0284c7;
@@ -80,6 +81,7 @@
         }
         .btn-pos { background: #0f172a; color: var(--gold-text); border: 1px solid var(--gold); }
         .btn-sync { background: var(--primary); color: white; }
+        .btn-excel { background: var(--success); color: white; }
         .btn-lock { background: #e2e8f0; color: var(--text); }
 
         .filtros {
@@ -333,6 +335,7 @@
         <div class="acciones-top">
             <a href="./index.html" class="btn btn-pos">← Volver a Caja POS</a>
             <button type="button" class="btn btn-sync" onclick="recargarDatosNube()">↻ Actualizar Nube</button>
+            <button type="button" class="btn btn-excel" onclick="descargarExcelReal()">📊 Excel</button>
             <button type="button" class="btn btn-lock" onclick="cerrarSesion()">🔒 Bloquear</button>
         </div>
     </div>
@@ -792,6 +795,106 @@
         egresos = egresos.filter(e => e.id !== id);
         localStorage.setItem(CLAVE_EGRESOS, JSON.stringify(egresos));
         renderizarTodo();
+    }
+
+    function descargarExcelReal() {
+        if (typeof XLSX === "undefined") {
+            alert("Conéctate a internet un momento para cargar el generador de Excel.");
+            return;
+        }
+
+        const ventasRango = filtrarPorRango(ventas, rangoActual);
+        const egresosRango = filtrarPorRango(egresos, rangoActual);
+
+        if (ventasRango.length === 0 && egresosRango.length === 0) {
+            alert("No hay datos en este período para descargar.");
+            return;
+        }
+
+        const nombresRango = {
+            dia: "Hoy",
+            semana: "Esta Semana",
+            mes: "Este Mes",
+            mes_especifico: formatearNombreMes(mesSeleccionado)
+        };
+        const archivosRango = {
+            dia: "Hoy",
+            semana: "Esta_Semana",
+            mes: "Este_Mes",
+            mes_especifico: mesSeleccionado || "Mes"
+        };
+
+        const totalIngresos = ventasRango.reduce((s, v) => s + (Number(v.total) || 0), 0);
+        const totalEgresos = egresosRango.reduce((s, e) => s + (Number(e.monto) || 0), 0);
+        const ganancia = totalIngresos - totalEgresos;
+
+        const wb = XLSX.utils.book_new();
+
+        const datosResumen = [
+            ["EL PEZ GORDO - REPORTE FINANCIERO"],
+            ["Período:", nombresRango[rangoActual] || ""],
+            ["Fecha de descarga:", obtenerFechaHoraLocal(new Date()).fecha],
+            [],
+            ["CONCEPTO", "VALOR"],
+            ["Total de Pedidos", ventasRango.length],
+            ["Total Ingresos ($)", Number(totalIngresos.toFixed(2))],
+            ["Total Egresos ($)", Number(totalEgresos.toFixed(2))],
+            ["Ganancia Neta ($)", Number(ganancia.toFixed(2))]
+        ];
+        const wsResumen = XLSX.utils.aoa_to_sheet(datosResumen);
+        wsResumen["!cols"] = [{ wch: 28 }, { wch: 20 }];
+        XLSX.utils.book_append_sheet(wb, wsResumen, "Resumen");
+
+        const datosVentas = [
+            ["COMANDA", "FECHA", "HORA", "PLATOS / PRODUCTOS", "NOTA", "TOTAL ($)"]
+        ];
+        ventasRango.forEach(v => {
+            const items = obtenerItemsVenta(v);
+            const detalle = items.length > 0
+                ? items.map(i => `${i.cantidad}x ${i.nombre}`).join(", ")
+                : (v.detalles || "Venta POS");
+            datosVentas.push([
+                v.comanda ? `#${v.comanda}` : (v.idNube || "-"),
+                v.fecha || "",
+                v.hora || "",
+                detalle,
+                v.nota || "",
+                Number((Number(v.total) || 0).toFixed(2))
+            ]);
+        });
+        const wsVentas = XLSX.utils.aoa_to_sheet(datosVentas);
+        wsVentas["!cols"] = [
+            { wch: 12 },
+            { wch: 14 },
+            { wch: 10 },
+            { wch: 55 },
+            { wch: 28 },
+            { wch: 14 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsVentas, "Ventas");
+
+        const datosEgresos = [
+            ["FECHA", "HORA", "DESCRIPCIÓN DEL GASTO", "MONTO ($)"]
+        ];
+        egresosRango.forEach(eg => {
+            datosEgresos.push([
+                eg.fecha || "",
+                eg.hora || "",
+                eg.descripcion || "",
+                Number((Number(eg.monto) || 0).toFixed(2))
+            ]);
+        });
+        const wsEgresos = XLSX.utils.aoa_to_sheet(datosEgresos);
+        wsEgresos["!cols"] = [
+            { wch: 14 },
+            { wch: 10 },
+            { wch: 45 },
+            { wch: 14 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsEgresos, "Gastos");
+
+        const { fecha: hoy } = obtenerFechaHoraLocal(new Date());
+        XLSX.writeFile(wb, `El_Pez_Gordo_${archivosRango[rangoActual] || "Reporte"}_${hoy}.xlsx`);
     }
 
     function renderizarTodo() {

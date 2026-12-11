@@ -30,6 +30,12 @@ app.use(
 );
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json({ limit: '50kb' }));
 
 const VENTANA_MS = 60 * 1000;
@@ -266,7 +272,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Listar ventas: soporta ?fecha=YYYY-MM-DD, ?mes=YYYY-MM, o últimas 250 por defecto
 app.get('/api/ventas', exigirAdmin, async (req, res) => {
   try {
     const fechaRaw = req.query.fecha ? String(req.query.fecha).trim() : null;
@@ -520,7 +525,6 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
   }
 });
 
-// Listar egresos: soporta ?mes=YYYY-MM o últimos 250 por defecto
 app.get('/api/egresos', exigirAdmin, async (req, res) => {
   try {
     const mesRaw = req.query.mes ? String(req.query.mes).trim() : null;
