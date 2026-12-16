@@ -7,44 +7,78 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./assets/icons/logo.png">
     <link rel="apple-touch-icon" href="./assets/icons/logo.png">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#0284c7">
     <title>El Pez Gordo - Caja POS</title>
     <style>
         :root {
-            --primary: #2563eb;
+            --primary: #0284c7;
             --success: #16a34a;
             --danger: #dc2626;
             --warning: #d97706;
-            --bg: #f8fafc;
-            --text: #1e293b;
+            --bg: #38bdf8;
+            --text: #0f172a;
             --whatsapp: #25D366;
-            --tab: #cbd5e1;
+            --tab: #bae6fd;
         }
-        body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; padding-bottom: 30px; }
-        .container { max-width: 800px; margin: 0 auto; display: grid; gap: 20px; grid-template-columns: 1fr; }
-        @media (min-width: 600px) { .container { grid-template-columns: 1fr 1fr; } }
+        body {
+            font-family: system-ui, sans-serif;
+            font-size: 17px;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 12px;
+            padding-bottom: 36px;
+        }
+
+        /* Fondo marino fijo real (funciona en iPhone, Android y PC sin estirarse) */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-color: #38bdf8;
+            background-image:
+                linear-gradient(180deg, rgba(14, 165, 233, 0.22) 0%, rgba(2, 132, 199, 0.30) 100%),
+                url('./assets/icons/Fondo.jpeg');
+            background-size: contain;
+            background-position: right bottom;
+            background-repeat: no-repeat;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            body::before {
+                background-size: cover;
+                background-position: center bottom;
+            }
+        }
+
+        .container { max-width: 860px; margin: 0 auto; display: grid; gap: 20px; grid-template-columns: 1fr; }
+        @media (min-width: 640px) { .container { grid-template-columns: 1fr 1fr; } }
         .pos-oculto { display: none !important; }
 
         /* Identidad visual de El Pez Gordo */
         .brand-header {
-            background: linear-gradient(135deg, #0b3b69 0%, #1e3a8a 58%, #1d4ed8 100%);
+            background: linear-gradient(135deg, #0b3b69 0%, #0369a1 58%, #0284c7 100%);
             border-bottom: 3px solid #f59e0b;
-            border-radius: 12px;
-            padding: 10px 14px;
-            box-shadow: 0 3px 10px rgba(11, 59, 105, 0.16);
+            border-radius: 16px;
+            padding: 12px 16px;
+            box-shadow: 0 6px 16px rgba(11, 59, 105, 0.24);
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
             flex-wrap: wrap;
             box-sizing: border-box;
+            max-width: 860px;
+            margin: 0 auto 14px;
         }
-        .brand-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .brand-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
         .brand-logo {
-            width: 48px;
-            height: 48px;
+            width: 54px;
+            height: 54px;
             box-sizing: border-box;
-            flex: 0 0 48px;
+            flex: 0 0 54px;
             border: 2px solid #f59e0b;
             border-radius: 12px;
             background: #fff;
@@ -54,74 +88,168 @@
         .brand-title {
             margin: 0;
             color: #facc15;
-            font-size: clamp(0.98rem, 2.5vw, 1.2rem);
+            font-size: clamp(1.1rem, 2.8vw, 1.35rem);
             font-weight: 800;
             line-height: 1.2;
             overflow-wrap: anywhere;
         }
-        .brand-subtitle { margin-top: 4px; color: #e0ecff; font-size: 0.82rem; line-height: 1.3; }
+        .brand-subtitle { margin-top: 4px; color: #e0f2fe; font-size: 0.92rem; line-height: 1.3; }
         .modal-brand { display: flex; justify-content: center; margin-bottom: 12px; }
-        .modal-brand .brand-logo { width: 48px; height: 48px; }
-        .brand-header { max-width: 800px; margin: 0 auto 12px; }
+        .modal-brand .brand-logo { width: 54px; height: 54px; }
         @media (max-width: 420px) {
             .brand-header { padding: 10px; gap: 8px; }
         }
 
-        .panel { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
+        /* Liquid Glass nítido estilo iPhone (cristal transparente con borde refractivo) */
+        .panel {
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.24) 0%,
+                rgba(255, 255, 255, 0.08) 45%,
+                rgba(186, 230, 253, 0.16) 100%
+            );
+            backdrop-filter: blur(4px) saturate(140%) contrast(105%);
+            -webkit-backdrop-filter: blur(4px) saturate(140%) contrast(105%);
+            padding: 16px;
+            border-radius: 24px;
+            border: 1.5px solid rgba(255, 255, 255, 0.82);
+            box-shadow:
+                0 12px 32px rgba(3, 105, 161, 0.22),
+                inset 0 2px 3px rgba(255, 255, 255, 0.92),
+                inset 0 -2px 6px rgba(14, 165, 233, 0.22),
+                inset 2px 0 4px rgba(255, 255, 255, 0.45);
+        }
+        .panel h2 {
+            margin-top: 0;
+            font-size: 1.32rem;
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.7);
+            padding-bottom: 6px;
+            color: #06263d;
+            text-shadow: 0 1px 6px rgba(255, 255, 255, 0.95);
+        }
 
-        .estado-red { font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .estado-online { background: #dcfce7; color: #166534; }
-        .estado-offline { background: #fee2e2; color: #991b1b; }
-        .acciones-red { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-        .btn-mini { border: none; background: #1e293b; color: white; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; font-weight: bold; }
+        .estado-red { font-size: 0.92rem; padding: 8px 10px; border-radius: 12px; margin-bottom: 14px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .estado-online { background: rgba(220, 252, 231, 0.85); color: #166534; }
+        .estado-offline { background: rgba(254, 226, 226, 0.85); color: #991b1b; }
+        .acciones-red { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .btn-mini { border: none; background: #1e293b; color: white; padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 0.85rem; font-weight: bold; }
         .btn-modo { background: #64748b; }
-        .btn-modo.activo { background: #2563eb; }
+        .btn-modo.activo { background: #0284c7; }
         .btn-admin { background: #334155; }
         .btn-admin.logueado { background: #15803d; }
 
         .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
-        .tab { background: var(--tab); border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
-        .tab.active { background: var(--primary); color: white; }
-        .btn-add-tab { background: var(--success); color: white; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .tab {
+            background: rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1.5px solid rgba(255, 255, 255, 0.8);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9);
+            color: #06263d;
+            padding: 12px 22px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .tab.active { background: var(--primary); color: white; border-color: rgba(255, 255, 255, 0.7); }
+        .btn-add-tab { background: var(--success); color: white; border: none; padding: 12px 18px; border-radius: 14px; font-size: 1rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
 
-        .input-text { width: 100%; padding: 10px; font-size: 1rem; border-radius: 5px; border: 1px solid #cbd5e1; box-sizing: border-box; margin-bottom: 15px; }
+        .input-text {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.05rem;
+            background: rgba(255, 255, 255, 0.65);
+            border: 1.5px solid rgba(255, 255, 255, 0.88);
+            border-radius: 12px;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+            box-sizing: border-box;
+            margin-bottom: 15px;
+        }
 
-        .grid-productos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .btn-prod { background: var(--primary); color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: 0.1s; line-height: 1.3; }
+        .grid-productos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .btn-prod {
+            background: var(--primary);
+            color: white;
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            padding: 18px 12px;
+            min-height: 76px;
+            border-radius: 14px;
+            font-size: 1.08rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+            line-height: 1.3;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+        }
         .btn-prod:active { transform: scale(0.95); }
 
-        .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; gap: 8px; }
+        .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.65); gap: 8px; font-size: 1.05rem; }
         .controles { display: flex; gap: 10px; align-items: center; }
-        .btn-ctrl { background: #e2e8f0; border: none; padding: 5px 15px; font-size: 1.2rem; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-ctrl { background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.88); padding: 8px 18px; font-size: 1.35rem; border-radius: 10px; cursor: pointer; font-weight: bold; }
         .btn-ctrl.restar { color: var(--danger); }
         .btn-ctrl.sumar { color: var(--success); }
 
-        .total-box { font-size: 1.5rem; font-weight: bold; text-align: right; margin: 10px 0; }
+        .total-box { font-size: 1.75rem; font-weight: 800; text-align: right; margin: 12px 0; color: #06263d; text-shadow: 0 1px 6px rgba(255, 255, 255, 0.95); }
 
-        .caja-vuelto { background: #f1f5f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
-        .input-pago { width: 100%; padding: 10px; font-size: 1.2rem; border-radius: 5px; border: 1px solid #cbd5e1; box-sizing: border-box; margin-top: 5px; }
+        .caja-vuelto {
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.32) 0%,
+                rgba(255, 255, 255, 0.14) 100%
+            );
+            backdrop-filter: blur(4px) saturate(140%);
+            -webkit-backdrop-filter: blur(4px) saturate(140%);
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                inset 0 1.5px 2px rgba(255, 255, 255, 0.9),
+                0 4px 12px rgba(3, 105, 161, 0.12);
+            padding: 15px;
+            border-radius: 18px;
+            margin-bottom: 15px;
+        }
+        .input-pago {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.35rem;
+            background: rgba(255, 255, 255, 0.65);
+            border: 1.5px solid rgba(255, 255, 255, 0.88);
+            border-radius: 12px;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+            box-sizing: border-box;
+            margin-top: 6px;
+        }
 
-        .btn-facturar { background: var(--success); color: white; width: 100%; border: none; padding: 15px; border-radius: 8px; font-size: 1.15rem; font-weight: bold; cursor: pointer; }
-        .btn-facturar:disabled { background: #94a3b8; cursor: not-allowed; }
+        .btn-facturar { background: var(--success); color: white; width: 100%; border: 1.5px solid rgba(255, 255, 255, 0.5); padding: 18px; border-radius: 14px; font-size: 1.25rem; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28); }
+        .btn-facturar:disabled { background: #94a3b8; border-color: transparent; box-shadow: none; cursor: not-allowed; }
 
-        .btn-cancelar { background: var(--danger); color: white; width: 100%; border: none; padding: 10px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
-        .btn-wa { background: var(--whatsapp); color: white; width: 100%; border: none; padding: 12px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
+        .btn-cancelar { background: var(--danger); color: white; width: 100%; border: none; padding: 13px; border-radius: 14px; font-size: 1.08rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-wa { background: var(--whatsapp); color: white; width: 100%; border: none; padding: 14px; border-radius: 14px; font-size: 1.15rem; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
 
-        #historial { margin-top: 15px; font-size: 0.9rem; }
-        .registro { background: #f1f5f9; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        #historial { margin-top: 15px; font-size: 1rem; }
+        .registro {
+            background: rgba(255, 255, 255, 0.26);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85);
+            padding: 12px;
+            border-radius: 16px;
+            margin-bottom: 10px;
+        }
         .registro-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
-        .registro-nota { color: #64748b; font-style: italic; font-size: 0.85rem; margin-top: 5px; }
+        .registro-nota { color: #1e293b; font-style: italic; font-size: 0.92rem; margin-top: 5px; }
 
-        .modal-backdrop { display: none; position: fixed; inset: 0; background: #0f172a; z-index: 999; align-items: center; justify-content: center; padding: 15px; }
+        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(11, 59, 105, 0.92); z-index: 999; align-items: center; justify-content: center; padding: 15px; }
         .modal-backdrop.abierto { display: flex; }
-        .modal-card { background: white; width: 100%; max-width: 360px; padding: 20px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
-        .modal-card h3 { margin-top: 0; margin-bottom: 8px; font-size: 1.15rem; }
-        .modal-card p { margin-top: 0; font-size: 0.9rem; color: #475569; }
-        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
-        .btn-sec { background: #e2e8f0; color: #1e293b; border: none; padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .modal-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); width: 100%; max-width: 380px; padding: 22px; border-radius: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+        .modal-card h3 { margin-top: 0; margin-bottom: 8px; font-size: 1.25rem; }
+        .modal-card p { margin-top: 0; font-size: 0.98rem; color: #475569; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+        .btn-sec { background: #e2e8f0; color: #1e293b; border: none; padding: 11px 16px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
         .btn-sec.oculto { display: none; }
-        .btn-pri { background: var(--primary); color: white; border: none; padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-pri { background: var(--primary); color: white; border: none; padding: 11px 16px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
 
        #ticket-impresion {
             display: none;
@@ -143,6 +271,7 @@
                 height: auto !important;
                 background: #fff !important;
             }
+            body::before,
             #pos-principal,
             #modal-admin {
                 display: none !important;
@@ -161,7 +290,7 @@
 <div id="pos-principal" class="pos-oculto">
     <header class="brand-header">
         <div class="brand-identity">
-            <img class="brand-logo" src="./assets/icons/logo.png" width="48" height="48" alt="Logo de El Pez Gordo">
+            <img class="brand-logo" src="./assets/icons/logo.png" width="54" height="54" alt="Logo de El Pez Gordo">
             <div class="brand-copy">
                 <h1 class="brand-title">EL PEZ GORDO</h1>
                 <div class="brand-subtitle">Punto de Venta · Caja Principal</div>
@@ -192,19 +321,19 @@
             <div id="carrito-lista"></div>
             <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
 
-            <label for="nota-pedido" style="font-weight: bold; font-size: 0.9rem; color: #475569;">Descripción del pago / Notas de comanda:</label>
+            <label for="nota-pedido" style="font-weight: bold; font-size: 0.98rem; color: #06263d; text-shadow: 0 1px 5px rgba(255,255,255,0.9);">Descripción del pago / Notas de comanda:</label>
             <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
 
             <div class="caja-vuelto">
-                <label for="pago-cliente" style="font-weight: bold;">Efectivo Recibido (Opcional):</label>
+                <label for="pago-cliente" style="font-weight: bold; font-size: 1rem;">Efectivo Recibido (Opcional):</label>
                 <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="calcularVuelto()">
-                <div style="margin-top: 10px; font-size: 1.2rem; font-weight: bold; color: var(--text);">
+                <div style="margin-top: 10px; font-size: 1.3rem; font-weight: bold; color: var(--text);">
                     Vuelto: <span id="vuelto-cliente" style="color: var(--danger);">$0.00</span>
                 </div>
             </div>
 
-            <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.95rem; font-weight:bold;">
-                <input type="checkbox" id="chk-imprimir" checked> Imprimir comanda automáticamente
+            <label style="display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:1.02rem; font-weight:bold; color:#06263d; text-shadow:0 1px 5px rgba(255,255,255,0.9);">
+                <input type="checkbox" id="chk-imprimir" style="width:18px; height:18px;" checked> Imprimir comanda automáticamente
             </label>
 
             <button class="btn-facturar" id="btn-facturar" onclick="facturar()" disabled>✅ COBRAR E IMPRIMIR COMANDA</button>
@@ -215,11 +344,11 @@
     <div class="container" style="margin-top: 20px;">
         <div class="panel">
             <h2>Reporte de Ventas</h2>
-            <h3 style="margin: 5px 0; text-align: center; font-size: 1.4rem;">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
+            <h3 style="margin: 5px 0; text-align: center; font-size: 1.5rem; color:#06263d; text-shadow:0 1px 6px rgba(255,255,255,0.95);">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
             <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
 
             <div id="historial"></div>
-            <button id="btn-limpiar-historial" onclick="solicitarLimpiarHistorial()" style="margin-top: 15px; background: var(--danger); color: white; border: none; padding: 8px; border-radius: 5px; width: 100%; cursor:pointer;">Borrar todos los registros</button>
+            <button id="btn-limpiar-historial" onclick="solicitarLimpiarHistorial()" style="margin-top: 15px; background: var(--danger); color: white; border: none; padding: 11px; border-radius: 12px; width: 100%; font-size: 1rem; font-weight: bold; cursor:pointer;">Borrar todos los registros</button>
         </div>
     </div>
 </div>
@@ -228,12 +357,12 @@
 <div id="modal-admin" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
     <div class="modal-card">
         <div class="modal-brand">
-            <img class="brand-logo" src="./assets/icons/logo.png" width="48" height="48" alt="Logo de El Pez Gordo">
+            <img class="brand-logo" src="./assets/icons/logo.png" width="54" height="54" alt="Logo de El Pez Gordo">
         </div>
         <h3 id="titulo-modal-admin">El Pez Gordo · Acceso Admin</h3>
         <p id="desc-modal-admin">Ingresa tu PIN de administrador para abrir la caja POS.</p>
         <input type="password" id="input-pin-admin" class="input-text" style="margin-bottom: 6px;" placeholder="PIN de administrador" autocomplete="off">
-        <div id="error-pin-admin" style="color: var(--danger); font-size: 0.85rem; min-height: 18px;"></div>
+        <div id="error-pin-admin" style="color: var(--danger); font-size: 0.9rem; min-height: 18px;"></div>
         <div class="modal-actions">
             <button type="button" id="btn-cancelar-modal" class="btn-sec oculto" onclick="cerrarModalAdmin()">Cancelar</button>
             <button type="button" id="btn-confirmar-pin" class="btn-pri" onclick="enviarLoginAdmin()">Entrar al POS</button>
@@ -366,7 +495,6 @@
                 accion();
             }
         } catch (_) {
-            // Respaldo sin internet usando el PIN guardado previamente en este dispositivo
             const hashGuardado = localStorage.getItem(CLAVE_PIN_HASH);
             const hashIngresado = await calcularHashPin(pin);
 
@@ -473,18 +601,8 @@
                 { nombre: "Cevichifle mixto", precio: 2.50 }
             ]
         },
-        "Ceviches": {
-            color: "#0369a1",
-            items: [
-                { nombre: "Ceviche pescado Pequeño", precio: 2.00 },
-                { nombre: "Ceviche pescado Grande", precio: 2.50 },
-                { nombre: "Ceviche camarón Pequeño", precio: 2.50 },
-                { nombre: "Ceviche camarón Grande", precio: 3.00 },
-                { nombre: "Ceviche mixto", precio: 3.00 }
-            ]
-        },
         "Platos": {
-            color: "#2563eb",
+            color: "#d97706",
             items: [
                 { nombre: "Pollo hornado Pequeño", precio: 1.25 },
                 { nombre: "Pollo hornado Grande", precio: 1.75 },
@@ -495,8 +613,18 @@
                 { nombre: "Carne mechada", precio: 2.00 }
             ]
         },
+        "Ceviches": {
+            color: "#0d9488",
+            items: [
+                { nombre: "Ceviche pescado Pequeño", precio: 2.00 },
+                { nombre: "Ceviche pescado Grande", precio: 2.50 },
+                { nombre: "Ceviche camarón Pequeño", precio: 2.50 },
+                { nombre: "Ceviche camarón Grande", precio: 3.00 },
+                { nombre: "Ceviche mixto", precio: 3.00 }
+            ]
+        },
         "Extras y Bebidas": {
-            color: "#15803d",
+            color: "#7c3aed",
             items: [
                 { nombre: "Contenedores", precio: 0.25 },
                 { nombre: "Colas", precio: 0.50 }
@@ -551,7 +679,7 @@
         Object.entries(CATALOGO).forEach(([categoria, grupo], idx) => {
             const titulo = document.createElement('h2');
             titulo.innerText = categoria;
-            if (idx > 0) titulo.style.marginTop = '20px';
+            if (idx > 0) titulo.style.marginTop = '22px';
             cont.appendChild(titulo);
 
             const grid = document.createElement('div');
@@ -697,7 +825,7 @@
         const entradas = Object.entries(orden.items);
         if (entradas.length === 0) {
             const vacio = document.createElement('p');
-            vacio.style.cssText = 'color: #64748b; text-align: center;';
+            vacio.style.cssText = 'color: #06263d; text-align: center; font-size: 1.05rem; font-weight: 700; text-shadow: 0 1px 5px rgba(255,255,255,0.9);';
             vacio.textContent = 'No hay productos';
             lista.appendChild(vacio);
             document.getElementById('btn-facturar').disabled = true;
@@ -716,6 +844,7 @@
                 const cantTexto = document.createTextNode(` (x${datos.cantidad})`);
                 const br = document.createElement('br');
                 const small = document.createElement('small');
+                small.style.fontSize = '0.95rem';
                 small.textContent = `$${subtotal.toFixed(2)}`;
                 info.append(strong, cantTexto, br, small);
 
@@ -728,7 +857,7 @@
                 btnRestar.onclick = () => restarItem(nombre);
 
                 const cantSpan = document.createElement('span');
-                cantSpan.style.cssText = 'font-weight: bold; width: 20px; text-align: center;';
+                cantSpan.style.cssText = 'font-weight: bold; width: 24px; text-align: center; font-size: 1.15rem;';
                 cantSpan.textContent = String(datos.cantidad);
 
                 const btnSumar = document.createElement('button');
@@ -971,13 +1100,11 @@
 
         if (baseDeDatosLocal.length === 0) {
             const mensaje = document.createElement('p');
-            mensaje.style.textAlign = 'center';
-            mensaje.style.color = '#64748b';
+            mensaje.style.cssText = 'text-align: center; color: #06263d; font-weight: 700; text-shadow: 0 1px 5px rgba(255,255,255,0.9);';
             mensaje.textContent = 'No hay ventas registradas.';
             divHistorial.appendChild(mensaje);
         }
 
-        // Todos los datos de las ventas se insertan como texto, nunca como HTML.
         const fragmento = document.createDocumentFragment();
         baseDeDatosLocal.slice().reverse().forEach(venta => {
             totalGeneral += Number(venta.total) || 0;
@@ -1000,7 +1127,7 @@
             registro.appendChild(cabecera);
 
             const detalles = document.createElement('div');
-            detalles.style.fontSize = '0.9rem';
+            detalles.style.fontSize = '0.96rem';
             detalles.style.marginBottom = '3px';
             detalles.textContent = venta.detalles ?? '';
             registro.appendChild(detalles);
