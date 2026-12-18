@@ -280,8 +280,18 @@
             border-radius: 16px;
             margin-bottom: 10px;
         }
-        .registro-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
+        .registro-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 5px; gap: 8px; }
         .registro-nota { color: #1e293b; font-style: italic; font-size: 0.92rem; margin-top: 5px; }
+        .btn-anular {
+            background: #dc2626;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            padding: 5px 9px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
 
         .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(11, 59, 105, 0.92); z-index: 999; align-items: center; justify-content: center; padding: 15px; }
         .modal-backdrop.abierto { display: flex; }
@@ -394,7 +404,7 @@
 
     <div class="container" style="margin-top: 20px;">
         <div class="panel">
-            <h2>Reporte de Ventas</h2>
+            <h2>Reporte de Ventas (Hoy)</h2>
             <h3 style="margin: 5px 0; text-align: center; font-size: 1.5rem; color:#06263d; text-shadow:0 1px 6px rgba(255,255,255,0.95);">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
             <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
 
@@ -404,7 +414,7 @@
     </div>
 </div>
 
-<!-- PANTALLA INICIAL DE ACCESO ADMIN -->
+<!-- PANTALLA INICIAL DE ACCESO ADMIN / CONFIRMACIÓN POR PIN -->
 <div id="modal-admin" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
     <div class="modal-card">
         <div class="modal-brand">
@@ -424,7 +434,7 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // Sonido táctil seco (Web Audio API) + vibración suave en celular (funciona 100% offline)
+    // Sonido tipo escáner (TuTi) con Web Audio API + vibración en Android (100% offline)
     let audioCtx = null;
     function obtenerAudioCtx() {
         if (!audioCtx) {
@@ -437,22 +447,13 @@
         return audioCtx;
     }
 
-   function reproducirSonido(tipo = 'click') {
-        // Vibración en Android / navegadores compatibles
-        try {
-            if (navigator.vibrate) {
-                if (tipo === 'click') navigator.vibrate(65);
-                else if (tipo === 'cobrar') navigator.vibrate([70, 40, 130]);
-            }
-        } catch (_) {}
-
+    function reproducirSonido(tipo = 'click') {
         try {
             const ctx = obtenerAudioCtx();
             if (!ctx) return;
             const ahora = ctx.currentTime;
 
             if (tipo === 'click') {
-                // "Piiip" plano de escáner de supermercado (estilo TuTi / Tía)
                 const osc = ctx.createOscillator();
                 const filtro = ctx.createBiquadFilter();
                 const gain = ctx.createGain();
@@ -474,7 +475,7 @@
                 osc.start(ahora);
                 osc.stop(ahora + 0.09);
             } else if (tipo === 'cobrar') {
-                // Doble "piip" rápido al cobrar e imprimir
+                if (navigator.vibrate) navigator.vibrate([70, 40, 130]);
                 [0, 0.11].forEach((offset) => {
                     const osc = ctx.createOscillator();
                     const filtro = ctx.createBiquadFilter();
@@ -620,7 +621,7 @@
             await cargarVentasDesdeNube();
 
             if (typeof accion === "function") {
-                accion();
+                await accion();
             }
         } catch (_) {
             const hashGuardado = localStorage.getItem(CLAVE_PIN_HASH);
@@ -634,7 +635,7 @@
                 accionPendienteAdmin = null;
                 aplicarVisibilidadPOS();
                 await actualizarIndicadorRed();
-                if (typeof accion === "function") accion();
+                if (typeof accion === "function") await accion();
             } else if (!hashGuardado) {
                 errorPin.innerText = "Sin internet. Debes entrar una vez con señal para activar el modo offline.";
             } else {
@@ -688,19 +689,20 @@
     function solicitarCambioModo(modo) {
         if (modo !== "local" && modo !== "prod") return;
         if (modo === modoApiActual) return;
-        if (esAdminActivo) {
-            setModoApi(modo);
-        } else {
-            abrirModalAdmin(() => setModoApi(modo), `Ingresa el PIN de Admin para cambiar a ${modo === "prod" ? "BD nube" : "BD local"}.`);
-        }
+        abrirModalAdmin(() => setModoApi(modo), `Ingresa el PIN de Admin para cambiar a ${modo === "prod" ? "BD nube" : "BD local"}.`);
     }
 
     function solicitarLimpiarHistorial() {
-        if (esAdminActivo) {
-            limpiarHistorial();
-        } else {
-            abrirModalAdmin(() => limpiarHistorial(), "Ingresa el PIN de Admin para borrar todos los registros locales.");
-        }
+        abrirModalAdmin(() => limpiarHistorial(), "Ingresa el PIN de Admin para borrar todos los registros locales.");
+    }
+
+    function solicitarEliminarVenta(venta) {
+        const etiqueta = `#${venta.comanda || '-'} ($${Number(venta.total).toFixed(2)})`;
+        if (!confirm(`¿Anular y borrar la venta ${etiqueta}?`)) return;
+        abrirModalAdmin(
+            () => eliminarVenta(venta),
+            `Ingresa el PIN de Admin para confirmar la anulación de la venta ${etiqueta}.`
+        );
     }
 
     document.getElementById('input-pin-admin').addEventListener('keydown', (e) => {
@@ -906,7 +908,7 @@
         orden.nota = document.getElementById('nota-pedido').value;
     }
 
-   function agregarItem(nombre, precio) {
+    function agregarItem(nombre, precio) {
         if (navigator.vibrate) navigator.vibrate(65);
         reproducirSonido('click');
         let orden = obtenerOrdenActual();
@@ -1098,42 +1100,48 @@
         if (!esAdminActivo || !usaNube || !API_BASE_URL || !navigator.onLine || adminToken === "offline-session") return;
         try {
             const headers = { Authorization: `Bearer ${adminToken}` };
+            const { fecha: hoy } = obtenerFechaHoraSQL(new Date());
 
             const resp = await fetch(`${API_BASE_URL}/api/ventas`, { headers });
             if (!resp.ok) return;
             const data = await resp.json();
             if (!data || !data.ok || !Array.isArray(data.ventas)) return;
 
-            const ventasNube = data.ventas.map(v => {
-                const snap = {};
-                if (Array.isArray(v.items)) {
-                    v.items.forEach(it => {
-                        snap[it.producto_nombre] = {
-                            precio: Number(it.precio_unitario) || 0,
-                            cantidad: Number(it.cantidad) || 1
-                        };
-                    });
-                }
-                const fechaNorm = String(v.fecha || '').slice(0, 10);
-                return {
-                    idNube: v.id,
-                    fecha: fechaNorm,
-                    hora: String(v.hora || '').slice(0, 5),
-                    comanda: v.numero_comanda,
-                    nota: v.nota || "",
-                    detalles: v.detalles || "",
-                    total: Number(v.total) || 0,
-                    efectivoRecibido: Number(v.efectivo_recibido) || 0,
-                    vuelto: Number(v.vuelto) || 0,
-                    itemsSnapshot: snap,
-                    sincronizado: true
-                };
-            });
+            const ventasNube = data.ventas
+                .map(v => {
+                    const snap = {};
+                    if (Array.isArray(v.items)) {
+                        v.items.forEach(it => {
+                            snap[it.producto_nombre] = {
+                                precio: Number(it.precio_unitario) || 0,
+                                cantidad: Number(it.cantidad) || 1
+                            };
+                        });
+                    }
+                    const fechaNorm = String(v.fecha || '').slice(0, 10);
+                    return {
+                        idNube: v.id,
+                        fecha: fechaNorm,
+                        hora: String(v.hora || '').slice(0, 5),
+                        comanda: v.numero_comanda,
+                        nota: v.nota || "",
+                        detalles: v.detalles || "",
+                        total: Number(v.total) || 0,
+                        efectivoRecibido: Number(v.efectivo_recibido) || 0,
+                        vuelto: Number(v.vuelto) || 0,
+                        itemsSnapshot: snap,
+                        sincronizado: true
+                    };
+                })
+                // SOLO mostrar y cargar ventas de hoy (no acumular días anteriores)
+                .filter(v => v.fecha === hoy);
 
             const idsNubeExistentes = new Set(ventasNube.map(v => v.idNube));
-            const localesNoSubidas = baseDeDatosLocal.filter(v => !v.sincronizado || !v.idNube || !idsNubeExistentes.has(v.idNube));
+            const localesNoSubidasHoy = baseDeDatosLocal.filter(
+                v => String(v.fecha || '').slice(0, 10) === hoy && (!v.sincronizado || !v.idNube || !idsNubeExistentes.has(v.idNube))
+            );
 
-            baseDeDatosLocal = [...ventasNube.reverse(), ...localesNoSubidas];
+            baseDeDatosLocal = [...ventasNube.reverse(), ...localesNoSubidasHoy];
             localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
             renderizarHistorial();
         } catch (_) {}
@@ -1171,6 +1179,44 @@
         }
         colaPendientesNube = restantes;
         localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
+        localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
+        renderizarHistorial();
+        await actualizarIndicadorRed();
+    }
+
+    async function eliminarVenta(venta) {
+        if (venta.idNube && usaNube && API_BASE_URL) {
+            if (!navigator.onLine) {
+                alert('Necesitas internet para borrar una venta que ya está en la nube.');
+                return;
+            }
+            try {
+                const resp = await fetch(`${API_BASE_URL}/api/ventas/${venta.idNube}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${adminToken}` }
+                });
+                if (!resp.ok) {
+                    const errData = await resp.json().catch(() => ({}));
+                    alert(errData.error || 'No se pudo borrar la venta en la nube.');
+                    return;
+                }
+            } catch (_) {
+                alert('Error de conexión al intentar borrar en la nube.');
+                return;
+            }
+        }
+
+        if (venta.localId) {
+            colaPendientesNube = colaPendientesNube.filter(item => item.localId !== venta.localId);
+            localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
+        }
+
+        baseDeDatosLocal = baseDeDatosLocal.filter(v => {
+            if (venta.idNube && v.idNube) return v.idNube !== venta.idNube;
+            if (venta.localId && v.localId) return v.localId !== venta.localId;
+            return v !== venta;
+        });
+
         localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
         renderizarHistorial();
         await actualizarIndicadorRed();
@@ -1240,18 +1286,22 @@
 
     function renderizarHistorial() {
         const divHistorial = document.getElementById('historial');
+        const { fecha: hoy } = obtenerFechaHoraSQL(new Date());
         let totalGeneral = 0;
         divHistorial.textContent = '';
 
-        if (baseDeDatosLocal.length === 0) {
+        // SOLO ventas del día actual
+        const ventasDeHoy = baseDeDatosLocal.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
+
+        if (ventasDeHoy.length === 0) {
             const mensaje = document.createElement('p');
             mensaje.style.cssText = 'text-align: center; color: #06263d; font-weight: 700; text-shadow: 0 1px 5px rgba(255,255,255,0.9);';
-            mensaje.textContent = 'No hay ventas registradas.';
+            mensaje.textContent = 'No hay ventas registradas hoy.';
             divHistorial.appendChild(mensaje);
         }
 
         const fragmento = document.createDocumentFragment();
-        baseDeDatosLocal.slice().reverse().forEach(venta => {
+        ventasDeHoy.slice().reverse().forEach(venta => {
             totalGeneral += Number(venta.total) || 0;
             const badgeNube = venta.sincronizado ? "☁️" : "📱";
 
@@ -1262,13 +1312,24 @@
             cabecera.className = 'registro-header';
 
             const identificacion = document.createElement('span');
-            identificacion.textContent = `${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.fecha} ${venta.hora}`;
+            identificacion.textContent = `${badgeNube} #${venta.comanda || '-'} · 🕒 ${venta.hora}`;
+
+            const ladoDerecho = document.createElement('div');
+            ladoDerecho.style.cssText = 'display:flex; align-items:center; gap:8px;';
 
             const importe = document.createElement('span');
             importe.style.color = 'var(--success)';
             importe.textContent = `$${Number(venta.total).toFixed(2)}`;
 
-            cabecera.append(identificacion, importe);
+            const btnAnular = document.createElement('button');
+            btnAnular.type = 'button';
+            btnAnular.className = 'btn-anular';
+            btnAnular.textContent = '🗑';
+            btnAnular.title = 'Anular esta venta (requiere PIN)';
+            btnAnular.onclick = () => solicitarEliminarVenta(venta);
+
+            ladoDerecho.append(importe, btnAnular);
+            cabecera.append(identificacion, ladoDerecho);
             registro.appendChild(cabecera);
 
             const detalles = document.createElement('div');
@@ -1292,17 +1353,20 @@
     }
 
     function compartirWhatsApp() {
-        if (baseDeDatosLocal.length === 0) {
-            alert("No hay ventas para enviar.");
+        const { fecha: hoy } = obtenerFechaHoraSQL(new Date());
+        const ventasDeHoy = baseDeDatosLocal.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
+
+        if (ventasDeHoy.length === 0) {
+            alert("No hay ventas de hoy para enviar.");
             return;
         }
 
-        let texto = `*REPORTE DE VENTAS - ${NOMBRE_NEGOCIO}*\n\n`;
+        let texto = `*REPORTE DE VENTAS - ${NOMBRE_NEGOCIO}*\n📅 Fecha: ${hoy}\n\n`;
         let totalGeneral = 0;
 
-        baseDeDatosLocal.forEach(v => {
+        ventasDeHoy.forEach(v => {
             let nota = v.nota ? `\n📝 Nota: ${v.nota}` : "";
-            texto += `🕒 ${v.fecha} - ${v.hora}\n`;
+            texto += `🕒 ${v.hora}\n`;
             texto += `- ${v.detalles}${nota}\n`;
             texto += `💰 $${Number(v.total).toFixed(2)}\n\n`;
             totalGeneral += Number(v.total) || 0;
@@ -1319,10 +1383,6 @@
     }
 
     function limpiarHistorial() {
-        if (!esAdminActivo) {
-            solicitarLimpiarHistorial();
-            return;
-        }
         if (confirm('¿Seguro que quieres borrar TODOS los registros locales? Asegúrate de haber enviado el reporte por WhatsApp primero.')) {
             baseDeDatosLocal = [];
             contadorComandaHoy = 0;
