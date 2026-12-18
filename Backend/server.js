@@ -525,6 +525,48 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
   }
 });
 
+app.delete('/api/ventas/:id', exigirAdmin, async (req, res) => {
+  let conn;
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, error: 'ID inválido' });
+    }
+
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    await conn.query('DELETE FROM venta_items WHERE venta_id = ?', [id]);
+    const [result] = await conn.query('DELETE FROM ventas WHERE id = ?', [id]);
+
+    if (result.affectedRows === 0) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ ok: false, error: 'Venta no encontrada' });
+    }
+
+    await conn.commit();
+    conn.release();
+    conn = null;
+
+    return res.json({ ok: true, id });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (_) {}
+      try {
+        conn.release();
+      } catch (_) {}
+    }
+    console.error('Error en DELETE /api/ventas/:id:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'No se pudo eliminar la venta',
+    });
+  }
+});
+
 app.get('/api/egresos', exigirAdmin, async (req, res) => {
   try {
     const mesRaw = req.query.mes ? String(req.query.mes).trim() : null;

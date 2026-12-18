@@ -30,7 +30,6 @@
             padding-bottom: 36px;
         }
 
-        /* Fondo marino fijo real (funciona en iPhone, Android y PC sin estirarse) */
         body::before {
             content: "";
             position: fixed;
@@ -57,10 +56,7 @@
         @media (min-width: 640px) { .container { grid-template-columns: 1fr 1fr; } }
         .pos-oculto { display: none !important; }
 
-        /* Barra compacta fija arriba en celular */
-        .barra-resumen-movil {
-            display: none;
-        }
+        .barra-resumen-movil { display: none; }
         @media (max-width: 639px) {
             .barra-resumen-movil {
                 display: flex;
@@ -80,12 +76,7 @@
                 border: 1.5px solid rgba(255, 255, 255, 0.88);
                 box-shadow: 0 6px 18px rgba(3, 105, 161, 0.22);
             }
-            .barra-resumen-info {
-                font-size: 0.95rem;
-                font-weight: 800;
-                color: #06263d;
-                line-height: 1.2;
-            }
+            .barra-resumen-info { font-size: 0.95rem; font-weight: 800; color: #06263d; line-height: 1.2; }
             .btn-ir-cobro {
                 background: var(--success);
                 color: white;
@@ -99,7 +90,6 @@
             }
         }
 
-        /* Identidad visual de El Pez Gordo */
         .brand-header {
             background: linear-gradient(135deg, #0b3b69 0%, #0369a1 58%, #0284c7 100%);
             border-bottom: 3px solid #f59e0b;
@@ -117,58 +107,26 @@
         }
         .brand-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
         .brand-logo {
-            width: 54px;
-            height: 54px;
-            box-sizing: border-box;
-            flex: 0 0 54px;
-            border: 2px solid #f59e0b;
-            border-radius: 12px;
-            background: #fff;
-            object-fit: contain;
+            width: 54px; height: 54px; box-sizing: border-box; flex: 0 0 54px;
+            border: 2px solid #f59e0b; border-radius: 12px; background: #fff; object-fit: contain;
         }
         .brand-copy { min-width: 0; }
-        .brand-title {
-            margin: 0;
-            color: #facc15;
-            font-size: clamp(1.1rem, 2.8vw, 1.35rem);
-            font-weight: 800;
-            line-height: 1.2;
-            overflow-wrap: anywhere;
-        }
+        .brand-title { margin: 0; color: #facc15; font-size: clamp(1.1rem, 2.8vw, 1.35rem); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
         .brand-subtitle { margin-top: 4px; color: #e0f2fe; font-size: 0.92rem; line-height: 1.3; }
         .modal-brand { display: flex; justify-content: center; margin-bottom: 12px; }
         .modal-brand .brand-logo { width: 54px; height: 54px; }
-        @media (max-width: 420px) {
-            .brand-header { padding: 10px; gap: 8px; }
-        }
+        @media (max-width: 420px) { .brand-header { padding: 10px; gap: 8px; } }
 
-        /* Liquid Glass nítido para que el tiburón se vea claro */
         .panel {
-            background: linear-gradient(
-                135deg,
-                rgba(255, 255, 255, 0.16) 0%,
-                rgba(255, 255, 255, 0.05) 45%,
-                rgba(186, 230, 253, 0.10) 100%
-            );
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(186, 230, 253, 0.10) 100%);
             backdrop-filter: blur(1.5px) saturate(135%) contrast(106%);
             -webkit-backdrop-filter: blur(1.5px) saturate(135%) contrast(106%);
             padding: 16px;
             border-radius: 24px;
             border: 1.5px solid rgba(255, 255, 255, 0.85);
-            box-shadow:
-                0 12px 32px rgba(3, 105, 161, 0.22),
-                inset 0 2px 3px rgba(255, 255, 255, 0.92),
-                inset 0 -2px 6px rgba(14, 165, 233, 0.22),
-                inset 2px 0 4px rgba(255, 255, 255, 0.45);
+            box-shadow: 0 12px 32px rgba(3, 105, 161, 0.22), inset 0 2px 3px rgba(255, 255, 255, 0.92), inset 0 -2px 6px rgba(14, 165, 233, 0.22), inset 2px 0 4px rgba(255, 255, 255, 0.45);
         }
-        .panel h2 {
-            margin-top: 0;
-            font-size: 1.32rem;
-            border-bottom: 1.5px solid rgba(255, 255, 255, 0.7);
-            padding-bottom: 6px;
-            color: #06263d;
-            text-shadow: 0 1px 6px rgba(255, 255, 255, 0.95);
-        }
+        .panel h2 { margin-top: 0; font-size: 1.32rem; border-bottom: 1.5px solid rgba(255, 255, 255, 0.7); padding-bottom: 6px; color: #06263d; text-shadow: 0 1px 6px rgba(255, 255, 255, 0.95); }
 
         .estado-red { font-size: 0.92rem; padding: 8px 10px; border-radius: 12px; margin-bottom: 14px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
         .estado-online { background: rgba(220, 252, 231, 0.85); color: #166534; }
@@ -181,50 +139,14 @@
         .btn-admin.logueado { background: #15803d; }
 
         .tabs-container { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
-        .tab {
-            background: rgba(255, 255, 255, 0.28);
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
-            border: 1.5px solid rgba(255, 255, 255, 0.8);
-            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9);
-            color: #06263d;
-            padding: 12px 22px;
-            border-radius: 14px;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
+        .tab { background: rgba(255, 255, 255, 0.28); backdrop-filter: blur(2px); border: 1.5px solid rgba(255, 255, 255, 0.8); color: #06263d; padding: 12px 22px; border-radius: 14px; font-size: 1rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
         .tab.active { background: var(--primary); color: white; border-color: rgba(255, 255, 255, 0.7); }
         .btn-add-tab { background: var(--success); color: white; border: none; padding: 12px 18px; border-radius: 14px; font-size: 1rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
 
-        .input-text {
-            width: 100%;
-            padding: 12px;
-            font-size: 1.05rem;
-            background: rgba(255, 255, 255, 0.65);
-            border: 1.5px solid rgba(255, 255, 255, 0.88);
-            border-radius: 12px;
-            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
-            box-sizing: border-box;
-            margin-bottom: 15px;
-        }
+        .input-text { width: 100%; padding: 12px; font-size: 1.05rem; background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.88); border-radius: 12px; box-sizing: border-box; margin-bottom: 15px; }
 
         .grid-productos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .btn-prod {
-            background: var(--primary);
-            color: white;
-            border: 1.5px solid rgba(255, 255, 255, 0.55);
-            padding: 18px 12px;
-            min-height: 76px;
-            border-radius: 14px;
-            font-size: 1.08rem;
-            font-weight: 800;
-            cursor: pointer;
-            transition: transform 0.1s, box-shadow 0.1s;
-            line-height: 1.3;
-            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.45);
-        }
+        .btn-prod { background: var(--primary); color: white; border: 1.5px solid rgba(255, 255, 255, 0.55); padding: 18px 12px; min-height: 76px; border-radius: 14px; font-size: 1.08rem; font-weight: 800; cursor: pointer; transition: transform 0.1s; line-height: 1.3; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18); }
         .btn-prod:active { transform: scale(0.95); }
 
         .item-carrito { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.65); gap: 8px; font-size: 1.05rem; }
@@ -235,63 +157,19 @@
 
         .total-box { font-size: 1.75rem; font-weight: 800; text-align: right; margin: 12px 0; color: #06263d; text-shadow: 0 1px 6px rgba(255, 255, 255, 0.95); }
 
-        .caja-vuelto {
-            background: linear-gradient(
-                135deg,
-                rgba(255, 255, 255, 0.28) 0%,
-                rgba(255, 255, 255, 0.12) 100%
-            );
-            backdrop-filter: blur(2px) saturate(135%);
-            -webkit-backdrop-filter: blur(2px) saturate(135%);
-            border: 1.5px solid rgba(255, 255, 255, 0.85);
-            box-shadow:
-                inset 0 1.5px 2px rgba(255, 255, 255, 0.9),
-                0 4px 12px rgba(3, 105, 161, 0.12);
-            padding: 15px;
-            border-radius: 18px;
-            margin-bottom: 15px;
-        }
-        .input-pago {
-            width: 100%;
-            padding: 12px;
-            font-size: 1.35rem;
-            background: rgba(255, 255, 255, 0.65);
-            border: 1.5px solid rgba(255, 255, 255, 0.88);
-            border-radius: 12px;
-            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
-            box-sizing: border-box;
-            margin-top: 6px;
-        }
+        .caja-vuelto { background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%); backdrop-filter: blur(2px); border: 1.5px solid rgba(255, 255, 255, 0.85); padding: 15px; border-radius: 18px; margin-bottom: 15px; }
+        .input-pago { width: 100%; padding: 12px; font-size: 1.35rem; background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.88); border-radius: 12px; box-sizing: border-box; margin-top: 6px; }
 
-        .btn-facturar { background: var(--success); color: white; width: 100%; border: 1.5px solid rgba(255, 255, 255, 0.5); padding: 18px; border-radius: 14px; font-size: 1.25rem; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28); }
-        .btn-facturar:disabled { background: #94a3b8; border-color: transparent; box-shadow: none; cursor: not-allowed; }
-
+        .btn-facturar { background: var(--success); color: white; width: 100%; border: 1.5px solid rgba(255, 255, 255, 0.5); padding: 18px; border-radius: 14px; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
+        .btn-facturar:disabled { background: #94a3b8; cursor: not-allowed; }
         .btn-cancelar { background: var(--danger); color: white; width: 100%; border: none; padding: 13px; border-radius: 14px; font-size: 1.08rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
         .btn-wa { background: var(--whatsapp); color: white; width: 100%; border: none; padding: 14px; border-radius: 14px; font-size: 1.15rem; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
 
         #historial { margin-top: 15px; font-size: 1rem; }
-        .registro {
-            background: rgba(255, 255, 255, 0.22);
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
-            border: 1px solid rgba(255, 255, 255, 0.78);
-            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85);
-            padding: 12px;
-            border-radius: 16px;
-            margin-bottom: 10px;
-        }
+        .registro { background: rgba(255, 255, 255, 0.22); backdrop-filter: blur(2px); border: 1px solid rgba(255, 255, 255, 0.78); padding: 12px; border-radius: 16px; margin-bottom: 10px; }
         .registro-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 5px; gap: 8px; }
         .registro-nota { color: #1e293b; font-style: italic; font-size: 0.92rem; margin-top: 5px; }
-        .btn-anular {
-            background: #dc2626;
-            color: white;
-            border: none;
-            border-radius: 7px;
-            padding: 5px 9px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            cursor: pointer;
-        }
+        .btn-anular { background: #dc2626; color: white; border: none; border-radius: 7px; padding: 5px 9px; font-size: 0.85rem; font-weight: bold; cursor: pointer; }
 
         .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(11, 59, 105, 0.92); z-index: 999; align-items: center; justify-content: center; padding: 15px; }
         .modal-backdrop.abierto { display: flex; }
@@ -303,37 +181,12 @@
         .btn-sec.oculto { display: none; }
         .btn-pri { background: var(--primary); color: white; border: none; padding: 11px 16px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
 
-       #ticket-impresion {
-            display: none;
-            font-family: 'Courier New', monospace;
-            white-space: pre-wrap;
-            font-size: 12px;
-            line-height: 1.25;
-            color: #000;
-        }
-        @page {
-            size: 58mm auto;
-            margin: 0;
-        }
+        #ticket-impresion { display: none; font-family: 'Courier New', monospace; white-space: pre-wrap; font-size: 12px; line-height: 1.25; color: #000; }
+        @page { size: 58mm auto; margin: 0; }
         @media print {
-            html, body {
-                margin: 0 !important;
-                padding: 0 !important;
-                width: 58mm !important;
-                height: auto !important;
-                background: #fff !important;
-            }
-            body::before,
-            #pos-principal,
-            #modal-admin {
-                display: none !important;
-            }
-            #ticket-impresion {
-                display: block !important;
-                width: 54mm !important;
-                padding: 2mm !important;
-                margin: 0 !important;
-            }
+            html, body { margin: 0 !important; padding: 0 !important; width: 58mm !important; height: auto !important; background: #fff !important; }
+            body::before, #pos-principal, #modal-admin { display: none !important; }
+            #ticket-impresion { display: block !important; width: 54mm !important; padding: 2mm !important; margin: 0 !important; }
         }
     </style>
 </head>
@@ -373,7 +226,6 @@
 
             <h2>Cuentas Abiertas</h2>
             <div class="tabs-container" id="contenedor-tabs"></div>
-
             <div id="menu-dinamico"></div>
         </div>
 
@@ -382,7 +234,7 @@
             <div id="carrito-lista"></div>
             <div class="total-box">Total: $<span id="total-precio">0.00</span></div>
 
-            <label for="nota-pedido" style="font-weight: bold; font-size: 0.98rem; color: #06263d; text-shadow: 0 1px 5px rgba(255,255,255,0.9);">Descripción del pago / Notas de comanda:</label>
+            <label for="nota-pedido" style="font-weight: bold; font-size: 0.98rem; color: #06263d;">Descripción del pago / Notas de comanda:</label>
             <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
 
             <div class="caja-vuelto">
@@ -393,7 +245,7 @@
                 </div>
             </div>
 
-            <label style="display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:1.02rem; font-weight:bold; color:#06263d; text-shadow:0 1px 5px rgba(255,255,255,0.9);">
+            <label style="display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:1.02rem; font-weight:bold; color:#06263d;">
                 <input type="checkbox" id="chk-imprimir" style="width:18px; height:18px;" checked> Imprimir comanda automáticamente
             </label>
 
@@ -405,7 +257,7 @@
     <div class="container" style="margin-top: 20px;">
         <div class="panel">
             <h2>Reporte de Ventas (Hoy)</h2>
-            <h3 style="margin: 5px 0; text-align: center; font-size: 1.5rem; color:#06263d; text-shadow:0 1px 6px rgba(255,255,255,0.95);">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
+            <h3 style="margin: 5px 0; text-align: center; font-size: 1.5rem; color:#06263d;">Total Recaudado: <br><span id="total-dia" style="color: var(--success);">$0.00</span></h3>
             <button class="btn-wa" onclick="compartirWhatsApp()">📲 Enviar Reporte</button>
 
             <div id="historial"></div>
@@ -414,7 +266,6 @@
     </div>
 </div>
 
-<!-- PANTALLA INICIAL DE ACCESO ADMIN / CONFIRMACIÓN POR PIN -->
 <div id="modal-admin" class="modal-backdrop abierto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
     <div class="modal-card">
         <div class="modal-brand">
@@ -434,7 +285,6 @@
 <div id="ticket-impresion"></div>
 
 <script>
-    // Sonido tipo escáner (TuTi) con Web Audio API + vibración en Android (100% offline)
     let audioCtx = null;
     function obtenerAudioCtx() {
         if (!audioCtx) {
@@ -457,53 +307,36 @@
                 const osc = ctx.createOscillator();
                 const filtro = ctx.createBiquadFilter();
                 const gain = ctx.createGain();
-
                 osc.type = 'square';
                 osc.frequency.setValueAtTime(2200, ahora);
-
                 filtro.type = 'lowpass';
                 filtro.frequency.setValueAtTime(3200, ahora);
-
                 gain.gain.setValueAtTime(0.08, ahora);
                 gain.gain.setValueAtTime(0.08, ahora + 0.065);
                 gain.gain.linearRampToValueAtTime(0.001, ahora + 0.085);
-
-                osc.connect(filtro);
-                filtro.connect(gain);
-                gain.connect(ctx.destination);
-
-                osc.start(ahora);
-                osc.stop(ahora + 0.09);
+                osc.connect(filtro); filtro.connect(gain); gain.connect(ctx.destination);
+                osc.start(ahora); osc.stop(ahora + 0.09);
             } else if (tipo === 'cobrar') {
                 if (navigator.vibrate) navigator.vibrate([70, 40, 130]);
                 [0, 0.11].forEach((offset) => {
                     const osc = ctx.createOscillator();
                     const filtro = ctx.createBiquadFilter();
                     const gain = ctx.createGain();
-
                     osc.type = 'square';
                     osc.frequency.setValueAtTime(1850, ahora + offset);
-
                     filtro.type = 'lowpass';
                     filtro.frequency.setValueAtTime(2800, ahora + offset);
-
                     gain.gain.setValueAtTime(0.09, ahora + offset);
                     gain.gain.setValueAtTime(0.09, ahora + offset + 0.06);
                     gain.gain.linearRampToValueAtTime(0.001, ahora + offset + 0.08);
-
-                    osc.connect(filtro);
-                    filtro.connect(gain);
-                    gain.connect(ctx.destination);
-
-                    osc.start(ahora + offset);
-                    osc.stop(ahora + offset + 0.085);
+                    osc.connect(filtro); filtro.connect(gain); gain.connect(ctx.destination);
+                    osc.start(ahora + offset); osc.stop(ahora + offset + 0.085);
                 });
             }
         } catch (_) {}
     }
 
     const URL_API_PROD = "https://el-pez-gordo-api.onrender.com";
-
     const MODO_API_POR_DEFECTO = "local";
     const modoApiActual = localStorage.getItem("modo_api_pos") || MODO_API_POR_DEFECTO;
     const usaNube = modoApiActual === "prod";
@@ -554,11 +387,7 @@
         document.getElementById('titulo-modal-admin').innerText = "Confirmación de Administrador";
         document.getElementById('desc-modal-admin').innerText = mensajePersonalizado || "Ingresa el PIN de administrador para continuar.";
         const btnCancelar = document.getElementById('btn-cancelar-modal');
-        if (permiteCancelarModal) {
-            btnCancelar.classList.remove('oculto');
-        } else {
-            btnCancelar.classList.add('oculto');
-        }
+        btnCancelar.classList.toggle('oculto', !permiteCancelarModal);
         document.getElementById('btn-confirmar-pin').innerText = "Confirmar";
         const inputPin = document.getElementById('input-pin-admin');
         inputPin.value = "";
@@ -620,9 +449,7 @@
             await sincronizarPendientes();
             await cargarVentasDesdeNube();
 
-            if (typeof accion === "function") {
-                await accion();
-            }
+            if (typeof accion === "function") await accion();
         } catch (_) {
             const hashGuardado = localStorage.getItem(CLAVE_PIN_HASH);
             const hashIngresado = await calcularHashPin(pin);
@@ -679,11 +506,8 @@
     }
 
     function gestionarBotonAdmin() {
-        if (esAdminActivo) {
-            cerrarSessionAdmin();
-        } else {
-            abrirModalBloqueante();
-        }
+        if (esAdminActivo) cerrarSessionAdmin();
+        else abrirModalBloqueante();
     }
 
     function solicitarCambioModo(modo) {
@@ -706,11 +530,8 @@
     }
 
     document.getElementById('input-pin-admin').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            enviarLoginAdmin();
-        } else if (e.key === 'Escape') {
-            cerrarModalAdmin();
-        }
+        if (e.key === 'Enter') enviarLoginAdmin();
+        else if (e.key === 'Escape') cerrarModalAdmin();
     });
 
     function setModoApi(modo) {
@@ -779,13 +600,7 @@
         return Object.entries(itemsObj).map(([nombre, datos]) => {
             const precio = Number(datos.precio) || 0;
             const cantidad = Number(datos.cantidad) || 1;
-            const subtotal = +(precio * cantidad).toFixed(2);
-            return {
-                producto_nombre: nombre,
-                precio_unitario: precio,
-                cantidad,
-                subtotal
-            };
+            return { producto_nombre: nombre, precio_unitario: precio, cantidad, subtotal: +(precio * cantidad).toFixed(2) };
         });
     }
 
@@ -805,7 +620,6 @@
     function renderizarCatalogo() {
         const cont = document.getElementById('menu-dinamico');
         cont.innerHTML = '';
-
         Object.entries(CATALOGO).forEach(([categoria, grupo], idx) => {
             const titulo = document.createElement('h2');
             titulo.innerText = categoria;
@@ -814,7 +628,6 @@
 
             const grid = document.createElement('div');
             grid.className = 'grid-productos';
-
             grupo.items.forEach(prod => {
                 const btn = document.createElement('button');
                 btn.className = 'btn-prod';
@@ -823,7 +636,6 @@
                 btn.onclick = () => agregarItem(prod.nombre, prod.precio);
                 grid.appendChild(btn);
             });
-
             cont.appendChild(grid);
         });
     }
@@ -835,16 +647,12 @@
             if (!resp.ok) return false;
             const data = await resp.json();
             return Boolean(data && data.ok);
-        } catch (_) {
-            return false;
-        }
+        } catch (_) { return false; }
     }
 
     function actualizarBotonesModo() {
-        const btnLocal = document.getElementById('btn-bd-local');
-        const btnNube = document.getElementById('btn-bd-nube');
-        if (btnLocal) btnLocal.classList.toggle('activo', !usaNube);
-        if (btnNube) btnNube.classList.toggle('activo', usaNube);
+        document.getElementById('btn-bd-local')?.classList.toggle('activo', !usaNube);
+        document.getElementById('btn-bd-nube')?.classList.toggle('activo', usaNube);
     }
 
     async function actualizarIndicadorRed() {
@@ -858,39 +666,26 @@
             txt.innerText = 'Solo en dispositivo';
             return;
         }
-
         if (!API_BASE_URL || !navigator.onLine) {
             box.className = 'estado-red estado-offline';
             txt.innerText = 'Sin señal · Guardando local';
             return;
         }
-
         const apiOk = await verificarSaludAPI();
-        if (apiOk) {
-            box.className = 'estado-red estado-online';
-            txt.innerText = 'Nube conectada';
-        } else {
-            box.className = 'estado-red estado-offline';
-            txt.innerText = 'Sin conexión a nube · Guardando local';
-        }
+        box.className = apiOk ? 'estado-red estado-online' : 'estado-red estado-offline';
+        txt.innerText = apiOk ? 'Nube conectada' : 'Sin conexión a nube · Guardando local';
     }
 
-    function obtenerOrdenActual() {
-        return ordenesActivas.find(o => o.id === idOrdenActual);
-    }
+    function obtenerOrdenActual() { return ordenesActivas.find(o => o.id === idOrdenActual); }
 
     function crearNuevaOrden() {
-        let nuevoId = Date.now();
-        let numeroPedido = ordenesActivas.length + 1;
-        ordenesActivas.push({ id: nuevoId, tabName: "Pedido " + numeroPedido, nota: "", items: {} });
+        const nuevoId = Date.now();
+        ordenesActivas.push({ id: nuevoId, tabName: "Pedido " + (ordenesActivas.length + 1), nota: "", items: {} });
         idOrdenActual = nuevoId;
         actualizarUI();
     }
 
-    function cambiarOrden(id) {
-        idOrdenActual = id;
-        actualizarUI();
-    }
+    function cambiarOrden(id) { idOrdenActual = id; actualizarUI(); }
 
     function cancelarOrden() {
         if (ordenesActivas.length === 1) {
@@ -903,24 +698,21 @@
         actualizarUI();
     }
 
-    function actualizarDatosOrden() {
-        let orden = obtenerOrdenActual();
-        orden.nota = document.getElementById('nota-pedido').value;
-    }
+    function actualizarDatosOrden() { obtenerOrdenActual().nota = document.getElementById('nota-pedido').value; }
 
     function agregarItem(nombre, precio) {
         if (navigator.vibrate) navigator.vibrate(65);
         reproducirSonido('click');
-        let orden = obtenerOrdenActual();
+        const orden = obtenerOrdenActual();
         if (orden.items[nombre]) orden.items[nombre].cantidad++;
-        else orden.items[nombre] = { precio: precio, cantidad: 1 };
+        else orden.items[nombre] = { precio, cantidad: 1 };
         actualizarUI();
     }
 
     function restarItem(nombre) {
         if (navigator.vibrate) navigator.vibrate(65);
         reproducirSonido('click');
-        let orden = obtenerOrdenActual();
+        const orden = obtenerOrdenActual();
         if (orden.items[nombre]) {
             orden.items[nombre].cantidad--;
             if (orden.items[nombre].cantidad <= 0) delete orden.items[nombre];
@@ -931,16 +723,14 @@
     function renderizarTabs() {
         const contenedor = document.getElementById('contenedor-tabs');
         contenedor.innerHTML = '';
-
         ordenesActivas.forEach(orden => {
-            let btn = document.createElement('button');
+            const btn = document.createElement('button');
             btn.className = `tab ${orden.id === idOrdenActual ? 'active' : ''}`;
             btn.innerText = orden.tabName;
             btn.onclick = () => cambiarOrden(orden.id);
             contenedor.appendChild(btn);
         });
-
-        let btnAdd = document.createElement('button');
+        const btnAdd = document.createElement('button');
         btnAdd.className = 'btn-add-tab';
         btnAdd.innerText = '+ Nueva';
         btnAdd.onclick = crearNuevaOrden;
@@ -949,7 +739,7 @@
 
     function actualizarUI() {
         renderizarTabs();
-        let orden = obtenerOrdenActual();
+        const orden = obtenerOrdenActual();
         document.getElementById('nota-pedido').value = orden.nota;
 
         const lista = document.getElementById('carrito-lista');
@@ -959,7 +749,7 @@
         const entradas = Object.entries(orden.items);
         if (entradas.length === 0) {
             const vacio = document.createElement('p');
-            vacio.style.cssText = 'color: #06263d; text-align: center; font-size: 1.05rem; font-weight: 700; text-shadow: 0 1px 5px rgba(255,255,255,0.9);';
+            vacio.style.cssText = 'color: #06263d; text-align: center; font-size: 1.05rem; font-weight: 700;';
             vacio.textContent = 'No hay productos';
             lista.appendChild(vacio);
             document.getElementById('btn-facturar').disabled = true;
@@ -973,14 +763,7 @@
                 fila.className = 'item-carrito';
 
                 const info = document.createElement('div');
-                const strong = document.createElement('strong');
-                strong.textContent = nombre;
-                const cantTexto = document.createTextNode(` (x${datos.cantidad})`);
-                const br = document.createElement('br');
-                const small = document.createElement('small');
-                small.style.fontSize = '0.95rem';
-                small.textContent = `$${subtotal.toFixed(2)}`;
-                info.append(strong, cantTexto, br, small);
+                info.innerHTML = `<strong>${nombre}</strong> (x${datos.cantidad})<br><small>$${subtotal.toFixed(2)}</small>`;
 
                 const controles = document.createElement('div');
                 controles.className = 'controles';
@@ -1007,31 +790,24 @@
         document.getElementById('total-precio').innerText = total.toFixed(2);
 
         const totalItems = Object.values(orden.items).reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
-        const elCantMovil = document.getElementById('resumen-cant-movil');
-        const elTotalMovil = document.getElementById('resumen-total-movil');
-        if (elCantMovil) elCantMovil.innerText = `${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
-        if (elTotalMovil) elTotalMovil.innerText = total.toFixed(2);
+        document.getElementById('resumen-cant-movil').innerText = `${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
+        document.getElementById('resumen-total-movil').innerText = total.toFixed(2);
 
         calcularVuelto();
     }
 
-    function irACobrar() {
-        const seccion = document.getElementById('seccion-cobro');
-        if (seccion) seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    function irACobrar() { document.getElementById('seccion-cobro')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
     function calcularVuelto() {
-        let total = parseFloat(document.getElementById('total-precio').innerText);
-        let pago = parseFloat(document.getElementById('pago-cliente').value) || 0;
-        let vueltoElement = document.getElementById('vuelto-cliente');
-
+        const total = parseFloat(document.getElementById('total-precio').innerText);
+        const pago = parseFloat(document.getElementById('pago-cliente').value) || 0;
+        const vueltoElement = document.getElementById('vuelto-cliente');
         if (pago === 0) {
             vueltoElement.innerText = "$0.00";
             vueltoElement.style.color = "var(--danger)";
             return;
         }
-
-        let vuelto = pago - total;
+        const vuelto = pago - total;
         if (vuelto >= 0 && total > 0) {
             vueltoElement.innerText = "$" + vuelto.toFixed(2);
             vueltoElement.style.color = "var(--success)";
@@ -1042,34 +818,29 @@
     }
 
     function construirTextoComanda(comandaNum, venta) {
-        let lineas = [];
-        lineas.push("================================");
-        lineas.push(`         ${NOMBRE_NEGOCIO}`);
-        lineas.push(`          COMANDA #${comandaNum}`);
-        lineas.push(`  Fecha: ${venta.fecha} ${venta.hora}`);
-        lineas.push("--------------------------------");
-        for (let [nombre, datos] of Object.entries(venta.itemsSnapshot || {})) {
-            let sub = (datos.precio * datos.cantidad).toFixed(2);
+        const lineas = [
+            "================================",
+            `         ${NOMBRE_NEGOCIO}`,
+            `          COMANDA #${comandaNum}`,
+            `  Fecha: ${venta.fecha} ${venta.hora}`,
+            "--------------------------------"
+        ];
+        for (const [nombre, datos] of Object.entries(venta.itemsSnapshot || {})) {
+            const sub = (datos.precio * datos.cantidad).toFixed(2);
             lineas.push(`${datos.cantidad}x ${nombre}`);
             lineas.push(`   $${Number(datos.precio).toFixed(2)} c/u  ->  $${sub}`);
         }
-        lineas.push("--------------------------------");
-        lineas.push(`TOTAL: $${Number(venta.total).toFixed(2)}`);
+        lineas.push("--------------------------------", `TOTAL: $${Number(venta.total).toFixed(2)}`);
         if (Number(venta.efectivoRecibido) > 0) {
-            lineas.push(`EFECTIVO: $${Number(venta.efectivoRecibido).toFixed(2)}`);
-            lineas.push(`VUELTO:   $${Number(venta.vuelto).toFixed(2)}`);
+            lineas.push(`EFECTIVO: $${Number(venta.efectivoRecibido).toFixed(2)}`, `VUELTO:   $${Number(venta.vuelto).toFixed(2)}`);
         }
-        if (venta.nota) {
-            lineas.push(`NOTA: ${venta.nota}`);
-        }
-        lineas.push("================================");
-        lineas.push("\n\n");
+        if (venta.nota) lineas.push(`NOTA: ${venta.nota}`);
+        lineas.push("================================", "\n\n");
         return lineas.join("\n");
     }
 
     function dispararComanda(textoTicket) {
-        const esAndroid = /Android/i.test(navigator.userAgent);
-        if (esAndroid) {
+        if (/Android/i.test(navigator.userAgent)) {
             const base64 = btoa(unescape(encodeURIComponent(textoTicket)));
             window.location.href = `rawbt:base64,${base64}`;
         } else {
@@ -1081,16 +852,10 @@
 
     async function enviarVentaNube(ventaLocal) {
         if (!usaNube || !API_BASE_URL || !adminToken || adminToken === "offline-session") return null;
-        const payload = construirPayloadAPI(ventaLocal);
-        const headers = {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`
-        };
-
         const resp = await fetch(`${API_BASE_URL}/api/ventas`, {
             method: 'POST',
-            headers,
-            body: JSON.stringify(payload)
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+            body: JSON.stringify(construPayloadAPI(ventaLocal))
         });
         if (!resp.ok) throw new Error('Error de red al guardar en nube');
         return await resp.json();
@@ -1099,10 +864,10 @@
     async function cargarVentasDesdeNube() {
         if (!esAdminActivo || !usaNube || !API_BASE_URL || !navigator.onLine || adminToken === "offline-session") return;
         try {
-            const headers = { Authorization: `Bearer ${adminToken}` };
             const { fecha: hoy } = obtenerFechaHoraSQL(new Date());
-
-            const resp = await fetch(`${API_BASE_URL}/api/ventas`, { headers });
+            const resp = await fetch(`${API_BASE_URL}/api/ventas?fecha=${encodeURIComponent(hoy)}`, {
+                headers: { Authorization: `Bearer ${adminToken}` }
+            });
             if (!resp.ok) return;
             const data = await resp.json();
             if (!data || !data.ok || !Array.isArray(data.ventas)) return;
@@ -1112,16 +877,12 @@
                     const snap = {};
                     if (Array.isArray(v.items)) {
                         v.items.forEach(it => {
-                            snap[it.producto_nombre] = {
-                                precio: Number(it.precio_unitario) || 0,
-                                cantidad: Number(it.cantidad) || 1
-                            };
+                            snap[it.producto_nombre] = { precio: Number(it.precio_unitario) || 0, cantidad: Number(it.cantidad) || 1 };
                         });
                     }
-                    const fechaNorm = String(v.fecha || '').slice(0, 10);
                     return {
                         idNube: v.id,
-                        fecha: fechaNorm,
+                        fecha: String(v.fecha || '').slice(0, 10),
                         hora: String(v.hora || '').slice(0, 5),
                         comanda: v.numero_comanda,
                         nota: v.nota || "",
@@ -1133,7 +894,6 @@
                         sincronizado: true
                     };
                 })
-                // SOLO mostrar y cargar ventas de hoy (no acumular días anteriores)
                 .filter(v => v.fecha === hoy);
 
             const idsNubeExistentes = new Set(ventasNube.map(v => v.idNube));
@@ -1156,26 +916,15 @@
         for (const item of colaPendientesNube) {
             try {
                 const resNube = await enviarVentaNube(item);
-                if (!resNube) {
-                    restantes.push(item);
-                    continue;
-                }
+                if (!resNube) { restantes.push(item); continue; }
                 const idNube = resNube?.venta?.id;
                 const numComanda = resNube?.venta?.numero_comanda;
-                baseDeDatosLocal = baseDeDatosLocal.map(v => {
-                    if (v.localId && item.localId && v.localId === item.localId) {
-                        return {
-                            ...v,
-                            idNube: idNube ?? v.idNube,
-                            comanda: numComanda ?? v.comanda,
-                            sincronizado: true
-                        };
-                    }
-                    return v;
-                });
-            } catch (e) {
-                restantes.push(item);
-            }
+                baseDeDatosLocal = baseDeDatosLocal.map(v =>
+                    (v.localId && item.localId && v.localId === item.localId)
+                        ? { ...v, idNube: idNube ?? v.idNube, comanda: numComanda ?? v.comanda, sincronizado: true }
+                        : v
+                );
+            } catch (_) { restantes.push(item); }
         }
         colaPendientesNube = restantes;
         localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
@@ -1184,7 +933,7 @@
         await actualizarIndicadorRed();
     }
 
-    async function eliminarVenta(venta) {
+    async function eliminarVenta(venta, yaReintento = false) {
         if (venta.idNube && usaNube && API_BASE_URL) {
             if (!navigator.onLine) {
                 alert('Necesitas internet para borrar una venta que ya está en la nube.');
@@ -1195,6 +944,15 @@
                     method: 'DELETE',
                     headers: { Authorization: `Bearer ${adminToken}` }
                 });
+                if (resp.status === 401 && !yaReintento) {
+                    adminToken = "";
+                    sessionStorage.removeItem(CLAVE_TOKEN_ADMIN);
+                    abrirModalAdmin(
+                        () => eliminarVenta(venta, true),
+                        `Tu sesión expiró. Ingresa el PIN de Admin para anular #${venta.comanda || '-'}.`
+                    );
+                    return;
+                }
                 if (!resp.ok) {
                     const errData = await resp.json().catch(() => ({}));
                     alert(errData.error || 'No se pudo borrar la venta en la nube.');
@@ -1224,12 +982,11 @@
 
     async function facturar() {
         reproducirSonido('cobrar');
-        let orden = obtenerOrdenActual();
-        let total = parseFloat(document.getElementById('total-precio').innerText);
-        let efectivo = parseFloat(document.getElementById('pago-cliente').value) || 0;
-        let vuelto = efectivo > total ? +(efectivo - total).toFixed(2) : 0;
-        let detalles = Object.keys(orden.items).map(k => `${orden.items[k].cantidad}x ${k}`).join(", ");
-
+        const orden = obtenerOrdenActual();
+        const total = parseFloat(document.getElementById('total-precio').innerText);
+        const efectivo = parseFloat(document.getElementById('pago-cliente').value) || 0;
+        const vuelto = efectivo > total ? +(efectivo - total).toFixed(2) : 0;
+        const detalles = Object.keys(orden.items).map(k => `${orden.items[k].cantidad}x ${k}`).join(", ");
         const { fecha, hora } = obtenerFechaHoraSQL(new Date());
 
         contadorComandaHoy += 1;
@@ -1256,15 +1013,13 @@
                 const resNube = await enviarVentaNube(registroVenta);
                 if (resNube && resNube.venta) {
                     registroVenta.idNube = resNube.venta.id;
-                    if (resNube.venta.numero_comanda) {
-                        registroVenta.comanda = resNube.venta.numero_comanda;
-                    }
+                    if (resNube.venta.numero_comanda) registroVenta.comanda = resNube.venta.numero_comanda;
                     registroVenta.sincronizado = true;
                 } else {
                     colaPendientesNube.push(registroVenta);
                     localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
                 }
-            } catch (err) {
+            } catch (_) {
                 colaPendientesNube.push(registroVenta);
                 localStorage.setItem('cola_nube_pos', JSON.stringify(colaPendientesNube));
             }
@@ -1274,8 +1029,7 @@
         localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
 
         if (document.getElementById('chk-imprimir').checked) {
-            const textoComanda = construirTextoComanda(registroVenta.comanda, registroVenta);
-            dispararComanda(textoComanda);
+            dispararComanda(construirTextoComanda(registroVenta.comanda, registroVenta));
         }
 
         document.getElementById('pago-cliente').value = '';
@@ -1290,12 +1044,11 @@
         let totalGeneral = 0;
         divHistorial.textContent = '';
 
-        // SOLO ventas del día actual
         const ventasDeHoy = baseDeDatosLocal.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
 
         if (ventasDeHoy.length === 0) {
             const mensaje = document.createElement('p');
-            mensaje.style.cssText = 'text-align: center; color: #06263d; font-weight: 700; text-shadow: 0 1px 5px rgba(255,255,255,0.9);';
+            mensaje.style.cssText = 'text-align: center; color: #06263d; font-weight: 700;';
             mensaje.textContent = 'No hay ventas registradas hoy.';
             divHistorial.appendChild(mensaje);
         }
@@ -1333,8 +1086,7 @@
             registro.appendChild(cabecera);
 
             const detalles = document.createElement('div');
-            detalles.style.fontSize = '0.96rem';
-            detalles.style.marginBottom = '3px';
+            detalles.style.cssText = 'font-size:0.96rem; margin-bottom:3px;';
             detalles.textContent = venta.detalles ?? '';
             registro.appendChild(detalles);
 
@@ -1348,37 +1100,29 @@
             fragmento.appendChild(registro);
         });
         divHistorial.appendChild(fragmento);
-
         document.getElementById('total-dia').innerText = "$" + totalGeneral.toFixed(2);
     }
 
     function compartirWhatsApp() {
         const { fecha: hoy } = obtenerFechaHoraSQL(new Date());
         const ventasDeHoy = baseDeDatosLocal.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
-
         if (ventasDeHoy.length === 0) {
             alert("No hay ventas de hoy para enviar.");
             return;
         }
-
         let texto = `*REPORTE DE VENTAS - ${NOMBRE_NEGOCIO}*\n📅 Fecha: ${hoy}\n\n`;
         let totalGeneral = 0;
-
         ventasDeHoy.forEach(v => {
-            let nota = v.nota ? `\n📝 Nota: ${v.nota}` : "";
-            texto += `🕒 ${v.hora}\n`;
-            texto += `- ${v.detalles}${nota}\n`;
-            texto += `💰 $${Number(v.total).toFixed(2)}\n\n`;
+            const nota = v.nota ? `\n📝 Nota: ${v.nota}` : "";
+            texto += `🕒 ${v.hora}\n- ${v.detalles}${nota}\n💰 $${Number(v.total).toFixed(2)}\n\n`;
             totalGeneral += Number(v.total) || 0;
         });
-
         texto += `*TOTAL RECAUDADO: $${totalGeneral.toFixed(2)}*`;
 
         if (navigator.share) {
             navigator.share({ title: 'Reporte de Ventas', text: texto }).catch(console.error);
         } else {
-            let url = "https://wa.me/?text=" + encodeURIComponent(texto);
-            window.open(url, '_blank');
+            window.open("https://wa.me/?text=" + encodeURIComponent(texto), '_blank');
         }
     }
 
