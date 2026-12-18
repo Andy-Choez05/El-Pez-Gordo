@@ -441,8 +441,8 @@
         // Vibración en Android / navegadores compatibles
         try {
             if (navigator.vibrate) {
-                if (tipo === 'click') navigator.vibrate(35);
-                else if (tipo === 'cobrar') navigator.vibrate([60, 40, 120]);
+                if (tipo === 'click') navigator.vibrate(65);
+                else if (tipo === 'cobrar') navigator.vibrate([70, 40, 130]);
             }
         } catch (_) {}
 
@@ -906,7 +906,8 @@
         orden.nota = document.getElementById('nota-pedido').value;
     }
 
-    function agregarItem(nombre, precio) {
+   function agregarItem(nombre, precio) {
+        if (navigator.vibrate) navigator.vibrate(65);
         reproducirSonido('click');
         let orden = obtenerOrdenActual();
         if (orden.items[nombre]) orden.items[nombre].cantidad++;
@@ -915,6 +916,7 @@
     }
 
     function restarItem(nombre) {
+        if (navigator.vibrate) navigator.vibrate(65);
         reproducirSonido('click');
         let orden = obtenerOrdenActual();
         if (orden.items[nombre]) {
