@@ -261,7 +261,7 @@
         @page { size: 58mm auto; margin: 0; }
         @media print {
             html, body { margin: 0 !important; padding: 0 !important; width: 58mm !important; height: auto !important; background: #fff !important; }
-            body::before, #pos-principal, #modal-admin { display: none !important; }
+            body::before, #pos-principal, #modal-admin, #modal-cliente { display: none !important; }
             #ticket-impresion { display: block !important; width: 54mm !important; padding: 2mm !important; margin: 0 !important; }
         }
     </style>
@@ -313,6 +313,31 @@
             <label for="nota-pedido" style="font-weight: bold; font-size: 0.98rem; color: #06263d;">Descripción del pago / Notas de comanda:</label>
             <input type="text" id="nota-pedido" class="input-text" placeholder="Ej: Sin ají, llevar, transferencia..." oninput="actualizarDatosOrden()">
 
+            <div style="margin:10px 0 14px; padding:10px; border-radius:12px; background:rgba(224,242,254,0.9); border:1.5px solid #0284c7;">
+                <label for="tipo-comprobante" style="font-weight:bold; font-size:0.9rem; color:#06263d;">Comprobante:</label>
+                <select id="tipo-comprobante" class="input-text" style="margin:4px 0 8px; padding:8px;">
+                    <option value="consumidor_final" selected>Consumidor Final</option>
+                    <option value="factura">Factura (Datos cliente)</option>
+                </select>
+
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="buscar-cliente" class="input-text" style="margin:0; padding:8px; flex:1;" placeholder="Buscar cédula/RUC o nombre..." autocomplete="off">
+                    <button type="button" id="btn-abrir-modal-cliente" class="btn-mini" style="background:#0284c7; padding:0 12px; border-radius:10px;">+ Cliente</button>
+                </div>
+
+                <div id="info-cliente-activa" hidden style="margin-top:8px; padding:8px; border-radius:8px; background:#fff; border:1px solid #38bdf8; font-size:0.88rem; display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;">
+                    <div>
+                        <strong id="cli-nombre"></strong>
+                        <span id="cli-id"></span>
+                        <span id="cli-progreso" style="margin-left:6px; font-weight:800; color:#0369a1;">0/8 platos</span>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" id="btn-canjear-gratis" hidden style="border:none; border-radius:6px; background:#16a34a; color:#fff; font-weight:800; padding:4px 8px; cursor:pointer;">Canjear 9no gratis</button>
+                        <button type="button" id="btn-limpiar-cliente" style="border:none; border-radius:6px; background:#dc2626; color:#fff; font-weight:800; padding:4px 8px; cursor:pointer;">×</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="caja-vuelto">
                 <label for="pago-cliente" style="font-weight: bold; font-size: 1rem;">Efectivo Recibido (Opcional):</label>
                 <input type="number" id="pago-cliente" class="input-pago" placeholder="$ 0.00" step="0.01" oninput="actualizarEfectivoOrden(); calcularVuelto();">
@@ -359,8 +384,23 @@
     </div>
 </div>
 
+<dialog id="modal-cliente" style="border:none; border-radius:16px; padding:20px; max-width:360px; width:92%; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+    <form id="form-cliente" method="dialog" style="display:grid; gap:8px;">
+        <h3 style="margin:0 0 4px; color:#0b3b69;">Datos para Factura / Fidelidad</h3>
+        <input name="identificacion" type="text" class="input-text" style="margin:0;" required placeholder="Cédula o RUC">
+        <input name="nombre" type="text" class="input-text" style="margin:0;" required placeholder="Nombre o razón social">
+        <input name="telefono" type="tel" class="input-text" style="margin:0;" required placeholder="Teléfono (obligatorio)">
+        <input name="correo" type="email" class="input-text" style="margin:0;" placeholder="Correo (opcional)">
+        <div class="modal-actions" style="margin-top:6px;">
+            <button type="button" id="btn-cerrar-modal" class="btn-sec">Cancelar</button>
+            <button type="submit" class="btn-pri">Guardar</button>
+        </div>
+    </form>
+</dialog>
+
 <div id="ticket-impresion"></div>
 
+<script src="./assets/js/fidelidad.js"></script>
 <script>
     let audioCtx = null;
     function obtenerAudioCtx() {
@@ -1010,11 +1050,15 @@
                 lista.appendChild(fila);
             });
         }
-        document.getElementById('total-precio').innerText = total.toFixed(2);
+
+        const itemsParaFid = construirItemsArray(orden.items);
+        const { descuento } = window.FidelidadPOS?.calcularDescuento(itemsParaFid) || { descuento: 0 };
+        const totalConDescuento = Math.max(0, total - descuento);
+        document.getElementById('total-precio').innerText = totalConDescuento.toFixed(2);
 
         const totalItems = Object.values(orden.items).reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
         document.getElementById('resumen-cant-movil').innerText = `${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
-        document.getElementById('resumen-total-movil').innerText = total.toFixed(2);
+        document.getElementById('resumen-total-movil').innerText = totalConDescuento.toFixed(2);
 
         calcularVuelto();
         guardarEstadoOrdenes();
@@ -1293,6 +1337,14 @@
             baseDeDatosLocal.push(registroVenta);
             localStorage.setItem('bd_ventas_pos', JSON.stringify(baseDeDatosLocal));
 
+            const resFidelidad = await window.FidelidadPOS?.registrarCobro({
+                pedidoId: registroVenta.idNube || null,
+                items: construirItemsArray(registroVenta.itemsSnapshot)
+            });
+            if (resFidelidad?.nuevosGratis > 0) {
+                alert(`🎉 ¡El cliente desbloqueó ${resFidelidad.nuevosGratis} plato(s) gratis!`);
+            }
+
             if (document.getElementById('chk-imprimir').checked) {
                 dispararComanda(construirTextoComanda(registroVenta.comanda, registroVenta));
             }
@@ -1423,6 +1475,7 @@
     renderizarHistorial();
     aplicarVisibilidadPOS();
     verificarSesionAdminGuardada();
+    window.FidelidadPOS?.init(() => actualizarUI());
 
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(console.error);

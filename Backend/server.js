@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
@@ -122,6 +123,10 @@ const PRECIOS_CATALOGO = new Map([
   ['Contenedores', 0.25],
   ['Colas', 0.50],
 ]);
+
+const PRODUCTOS_SIN_FIDELIDAD = new Set(['Colas', 'Contenedores']);
+const CATEGORIAS_SIN_FIDELIDAD = new Set(['bebida', 'bebidas', 'drink', 'drinks', 'extra', 'extras']);
+const META_FIDELIDAD_PLATOS = 8;
 
 const ADMIN_SECRET =
   process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
@@ -248,6 +253,14 @@ const pool = mysql.createPool({
     : undefined,
 });
 
+function esPlatoElegibleFidelidad(item) {
+  const nombre = String(item.producto_nombre ?? item.nombre ?? '').trim();
+  const categoria = String(item.categoria || '').trim().toLowerCase();
+  if (PRODUCTOS_SIN_FIDELIDAD.has(nombre)) return false;
+  if (CATEGORIAS_SIN_FIDELIDAD.has(categoria)) return false;
+  return true;
+}
+
 app.get('/api/health', async (req, res) => {
   let conn;
   try {
@@ -270,6 +283,270 @@ app.get('/api/health', async (req, res) => {
       error: 'Error de conexión a la base de datos',
     });
   }
+});
+
+// ==========================================
+// FACTURACIÓN Y FIDELIDAD (8 PLATOS -> 9NO GRATIS)
+// ==========================================
+
+app.get('/api/clientes', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) {
+      return res.json({ ok: true, clientes: [] });
+    }
+    const like = `%${q}%`;
+    const [rows] = await pool.query(
+      `SELECT id, identificacion, nombre, telefono, correo, platos_acumulados, gratis_disponibles
+       FROM clientes
+       WHERE identificacion LIKE ? OR nombre LIKE ?
+       ORDER BY nombre ASC
+       LIMIT 15`,
+      [like, like]
+    );
+    return res.json({ ok: true, clientes: rows });
+  } catch (err) {
+    console.error('Error en GET /api/clientes:', err);
+    return res.status(500).json({ ok: false, error: 'Error buscando clientes' });
+  }
+});
+
+app.post('/api/clientes', async (req, res) => {
+  try {
+    const identificacion = String(req.body?.identificacion || '').trim().slice(0, 20);
+    const nombre = String(req.body?.nombre || '').trim().slice(0, 150);
+    const telefono = String(req.body?.telefono || '').trim().slice(0, 25) || null;
+    const correo = String(req.body?.correo || '').trim().slice(0, 120) || null;
+
+    if (!identificacion || !nombre) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Cédula/RUC y nombre son obligatorios para facturación',
+      });
+    }
+
+    await pool.query(
+      `INSERT INTO clientes (identificacion, nombre, telefono, correo)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         nombre = VALUES(nombre),
+         telefono = VALUES(telefono),
+         correo = VALUES(correo)`,
+      [identificacion, nombre, telefono, correo]
+    );
+
+    const [rows] = await pool.query(
+      `SELECT id, identificacion, nombre, telefono, correo, platos_acumulados, gratis_disponibles
+       FROM clientes
+       WHERE identificacion = ?
+       LIMIT 1`,
+      [identificacion]
+    );
+
+    return res.status(201).json({ ok: true, cliente: rows[0] });
+  } catch (err) {
+    console.error('Error en POST /api/clientes:', err);
+    return res.status(500).json({ ok: false, error: 'Error guardando datos del cliente' });
+  }
+});
+
+app.post('/api/fidelidad/cobrar', async (req, res) => {
+  let conn;
+  try {
+    const {
+      clienteId = null,
+      identificacion = '',
+      ventaId = null,
+      items = [],
+      canjeoGratis = false,
+    } = req.body || {};
+
+    const idClienteNum = Number(clienteId);
+    const identLimpia = String(identificacion || '').trim();
+
+    if ((!Number.isInteger(idClienteNum) || idClienteNum <= 0) && !identLimpia) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Debes indicar clienteId o identificacion del cliente',
+      });
+    }
+
+    const listaItems = Array.isArray(items) ? items : [];
+    const elegibles = listaItems
+      .filter((it) => Number(it.cantidad) > 0 && esPlatoElegibleFidelidad(it))
+      .map((it) => {
+        const nombre = String(it.producto_nombre ?? it.nombre ?? '').trim().slice(0, 120);
+        const precioCatalogo = PRECIOS_CATALOGO.get(nombre);
+        const precio = precioCatalogo !== undefined ? precioCatalogo : Number(it.precio_unitario ?? it.precio ?? 0);
+        return {
+          nombre,
+          cantidad: Number(it.cantidad),
+          precio: Number.isFinite(precio) ? precio : 0,
+        };
+      });
+
+    const platosSumados = elegibles.reduce((sum, it) => sum + it.cantidad, 0);
+
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    const [rows] = Number.isInteger(idClienteNum) && idClienteNum > 0
+      ? await conn.query('SELECT * FROM clientes WHERE id = ? FOR UPDATE', [idClienteNum])
+      : await conn.query('SELECT * FROM clientes WHERE identificacion = ? FOR UPDATE', [identLimpia]);
+
+    if (!rows.length) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ ok: false, error: 'Cliente no encontrado' });
+    }
+
+    const cliente = rows[0];
+    let gratisDisponibles = Number(cliente.gratis_disponibles || 0);
+    let descuento = 0;
+    let platoGratis = null;
+
+    if (canjeoGratis && gratisDisponibles > 0 && elegibles.length > 0) {
+      const menor = elegibles.reduce((min, cur) => (cur.precio < min.precio ? cur : min));
+      descuento = Number(menor.precio.toFixed(2));
+      platoGratis = menor.nombre;
+      gratisDisponibles -= 1;
+
+      await conn.query(
+        `INSERT INTO fidelidad_canjes (cliente_id, pedido_id, plato_nombre, monto_descontado)
+         VALUES (?, ?, ?, ?)`,
+        [cliente.id, ventaId || null, platoGratis, descuento]
+      );
+    }
+
+    const totalAcumulado = Number(cliente.platos_acumulados || 0) + platosSumados;
+    const nuevosGratis = Math.floor(totalAcumulado / META_FIDELIDAD_PLATOS);
+    const platosAcumulados = totalAcumulado % META_FIDELIDAD_PLATOS;
+    gratisDisponibles += nuevosGratis;
+
+    await conn.query(
+      `UPDATE clientes
+       SET platos_acumulados = ?, gratis_disponibles = ?
+       WHERE id = ?`,
+      [platosAcumulados, gratisDisponibles, cliente.id]
+    );
+
+    await conn.commit();
+    conn.release();
+    conn = null;
+
+    const [actualizados] = await pool.query(
+      `SELECT id, identificacion, nombre, telefono, correo, platos_acumulados, gratis_disponibles
+       FROM clientes
+       WHERE id = ?`,
+      [cliente.id]
+    );
+
+    return res.json({
+      ok: true,
+      cliente: actualizados[0],
+      platosSumados,
+      nuevosGratis,
+      descuento,
+      platoGratis,
+    });
+  } catch (err) {
+    if (conn) {
+      try { await conn.rollback(); } catch (_) {}
+      try { conn.release(); } catch (_) {}
+    }
+    console.error('Error en POST /api/fidelidad/cobrar:', err);
+    return res.status(500).json({ ok: false, error: 'Error procesando fidelidad' });
+  }
+});
+
+app.post('/api/fidelidad/sync', async (req, res) => {
+  const eventos = Array.isArray(req.body?.eventos) ? req.body.eventos : [];
+  let clientesSincronizados = 0;
+  let cobrosSincronizados = 0;
+
+  for (const ev of eventos) {
+    try {
+      if (ev?.tipo === 'UPSERT_CLIENTE' && ev.payload?.identificacion && ev.payload?.nombre) {
+        await pool.query(
+          `INSERT INTO clientes (identificacion, nombre, telefono, correo)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             nombre = VALUES(nombre),
+             telefono = VALUES(telefono),
+             correo = VALUES(correo)`,
+          [
+            String(ev.payload.identificacion).trim().slice(0, 20),
+            String(ev.payload.nombre).trim().slice(0, 150),
+            ev.payload.telefono ? String(ev.payload.telefono).trim().slice(0, 25) : null,
+            ev.payload.correo ? String(ev.payload.correo).trim().slice(0, 120) : null,
+          ]
+        );
+        clientesSincronizados += 1;
+      } else if (ev?.tipo === 'COBRO_FIDELIDAD' && ev.payload?.identificacion) {
+        const conn = await pool.getConnection();
+        try {
+          await conn.beginTransaction();
+          const [rows] = await conn.query(
+            'SELECT * FROM clientes WHERE identificacion = ? FOR UPDATE',
+            [String(ev.payload.identificacion).trim()]
+          );
+          if (rows.length) {
+            const cliente = rows[0];
+            const elegibles = (Array.isArray(ev.payload.items) ? ev.payload.items : []).filter(
+              (it) => Number(it.cantidad) > 0 && esPlatoElegibleFidelidad(it)
+            );
+            const platosSumados = elegibles.reduce((s, it) => s + Number(it.cantidad || 0), 0);
+            let gratisDisponibles = Number(cliente.gratis_disponibles || 0);
+
+            if (ev.payload.canjeoGratis && gratisDisponibles > 0 && elegibles.length > 0) {
+              const menor = elegibles.reduce((min, cur) =>
+                Number(cur.precio_unitario ?? cur.precio ?? 0) < Number(min.precio_unitario ?? min.precio ?? 0)
+                  ? cur
+                  : min
+              );
+              const monto = Number(menor.precio_unitario ?? menor.precio ?? 0);
+              gratisDisponibles -= 1;
+              await conn.query(
+                `INSERT INTO fidelidad_canjes (cliente_id, pedido_id, plato_nombre, monto_descontado)
+                 VALUES (?, ?, ?, ?)`,
+                [cliente.id, ev.payload.ventaId || null, menor.producto_nombre || menor.nombre || 'Plato', monto]
+              );
+            }
+
+            const totalAcum = Number(cliente.platos_acumulados || 0) + platosSumados;
+            const nuevosGratis = Math.floor(totalAcum / META_FIDELIDAD_PLATOS);
+            const platosAcumulados = totalAcum % META_FIDELIDAD_PLATOS;
+            gratisDisponibles += nuevosGratis;
+
+            await conn.query(
+              `UPDATE clientes
+               SET platos_acumulados = ?, gratis_disponibles = ?
+               WHERE id = ?`,
+              [platosAcumulados, gratisDisponibles, cliente.id]
+            );
+            await conn.commit();
+            cobrosSincronizados += 1;
+          } else {
+            await conn.rollback();
+          }
+        } catch (txErr) {
+          await conn.rollback();
+          throw txErr;
+        } finally {
+          conn.release();
+        }
+      }
+    } catch (err) {
+      console.error('Error en sync de fidelidad:', err);
+    }
+  }
+
+  return res.json({
+    ok: true,
+    procesados: clientesSincronizados + cobrosSincronizados,
+    clientesSincronizados,
+    cobrosSincronizados,
+  });
 });
 
 app.get('/api/ventas', exigirAdmin, async (req, res) => {
@@ -345,6 +622,9 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
       efectivo_recibido = 0,
       vuelto = 0,
       items = [],
+      cliente_id = null,
+      tipo_comprobante = 'consumidor_final',
+      canjeo_gratis = false,
     } = req.body || {};
 
     if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
@@ -386,9 +666,20 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
       });
     }
 
-    const totalCalculado = Number(
+    const subtotalCatalogo = Number(
       normalizados.reduce((acc, row) => acc + row.subtotal, 0).toFixed(2)
     );
+
+    const comprobanteLimpio = tipo_comprobante === 'factura' ? 'factura' : 'consumidor_final';
+    const clienteIdNum = Number(cliente_id);
+    const tieneCliente = Number.isInteger(clienteIdNum) && clienteIdNum > 0;
+
+    if (comprobanteLimpio === 'factura' && !tieneCliente) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Para emitir factura debes asociar un cliente registrado',
+      });
+    }
 
     const efectivoNum = Number(efectivo_recibido || 0);
     const vueltoNum = Number(vuelto || 0);
@@ -409,22 +700,6 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
 
     const efectivoRedondeado = Number(efectivoNum.toFixed(2));
     const vueltoRedondeado = Number(vueltoNum.toFixed(2));
-
-    if (efectivoRedondeado > 0) {
-      if (efectivoRedondeado + 0.009 < totalCalculado) {
-        return res.status(400).json({
-          ok: false,
-          error: 'El efectivo recibido es menor al total de la venta',
-        });
-      }
-      const vueltoEsperado = Number(Math.max(0, efectivoRedondeado - totalCalculado).toFixed(2));
-      if (Math.abs(vueltoRedondeado - vueltoEsperado) > 0.02) {
-        return res.status(400).json({
-          ok: false,
-          error: 'El vuelto calculado no coincide con el efectivo recibido y el total',
-        });
-      }
-    }
 
     const resumenDetalles =
       detalles && String(detalles).trim()
@@ -451,6 +726,79 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
     conn = await pool.getConnection();
     await conn.beginTransaction();
 
+    let descuentoFidelidad = 0;
+    let platoCanjeado = null;
+    let clienteActualizado = null;
+
+    if (tieneCliente) {
+      const [cliRows] = await conn.query(
+        'SELECT * FROM clientes WHERE id = ? FOR UPDATE',
+        [clienteIdNum]
+      );
+      if (!cliRows.length) {
+        await conn.rollback();
+        conn.release();
+        return res.status(404).json({ ok: false, error: 'Cliente de facturación no encontrado' });
+      }
+
+      const cliente = cliRows[0];
+      let gratisDisponibles = Number(cliente.gratis_disponibles || 0);
+      const elegibles = normalizados.filter((row) => esPlatoElegibleFidelidad(row));
+      const platosSumados = elegibles.reduce((sum, row) => sum + row.cantidad, 0);
+
+      if (canjeo_gratis && gratisDisponibles > 0 && elegibles.length > 0) {
+        const menor = elegibles.reduce((min, cur) =>
+          cur.precio_unitario < min.precio_unitario ? cur : min
+        );
+        descuentoFidelidad = Number(menor.precio_unitario.toFixed(2));
+        platoCanjeado = menor.producto_nombre;
+        gratisDisponibles -= 1;
+      }
+
+      const totalAcum = Number(cliente.platos_acumulados || 0) + platosSumados;
+      const nuevosGratis = Math.floor(totalAcum / META_FIDELIDAD_PLATOS);
+      const platosAcumulados = totalAcum % META_FIDELIDAD_PLATOS;
+      gratisDisponibles += nuevosGratis;
+
+      await conn.query(
+        `UPDATE clientes
+         SET platos_acumulados = ?, gratis_disponibles = ?
+         WHERE id = ?`,
+        [platosAcumulados, gratisDisponibles, cliente.id]
+      );
+
+      clienteActualizado = {
+        id: cliente.id,
+        identificacion: cliente.identificacion,
+        nombre: cliente.nombre,
+        platos_acumulados: platosAcumulados,
+        gratis_disponibles: gratisDisponibles,
+        nuevos_gratis: nuevosGratis,
+      };
+    }
+
+    const totalCalculado = Number(Math.max(0, subtotalCatalogo - descuentoFidelidad).toFixed(2));
+
+    if (efectivoRedondeado > 0) {
+      if (efectivoRedondeado + 0.009 < totalCalculado) {
+        await conn.rollback();
+        conn.release();
+        return res.status(400).json({
+          ok: false,
+          error: 'El efectivo recibido es menor al total de la venta',
+        });
+      }
+      const vueltoEsperado = Number(Math.max(0, efectivoRedondeado - totalCalculado).toFixed(2));
+      if (Math.abs(vueltoRedondeado - vueltoEsperado) > 0.02) {
+        await conn.rollback();
+        conn.release();
+        return res.status(400).json({
+          ok: false,
+          error: 'El vuelto calculado no coincide con el efectivo recibido y el total',
+        });
+      }
+    }
+
     const [maxRows] = await conn.query(
       'SELECT COALESCE(MAX(numero_comanda), 0) AS max_comanda FROM ventas FOR UPDATE'
     );
@@ -473,6 +821,14 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
     );
 
     const ventaId = ventaResult.insertId;
+
+    if (clienteActualizado && platoCanjeado) {
+      await conn.query(
+        `INSERT INTO fidelidad_canjes (cliente_id, pedido_id, plato_nombre, monto_descontado)
+         VALUES (?, ?, ?, ?)`,
+        [clienteActualizado.id, ventaId, platoCanjeado, descuentoFidelidad]
+      );
+    }
 
     for (const row of normalizados) {
       await conn.query(
@@ -502,9 +858,14 @@ app.post('/api/ventas', exigirAdmin, async (req, res) => {
         hora: horaStr,
         nota: notaLimpia,
         detalles: resumenDetalles,
+        subtotal: subtotalCatalogo,
+        descuento_fidelidad: descuentoFidelidad,
+        plato_canjeado: platoCanjeado,
         total: totalCalculado,
         efectivo_recibido: efectivoRedondeado,
         vuelto: vueltoRedondeado,
+        tipo_comprobante: comprobanteLimpio,
+        cliente: clienteActualizado,
         items: normalizados,
       },
     });
