@@ -19,18 +19,23 @@ Está pensado para trabajar sin internet en el local y sincronizar las ventas y 
 ```text
 App/
 ├── Backend/
-│   ├── .env                 
-│   ├── .env.ejemplo        
-│   ├── db.sql             
+│   ├── .env.ejemplo
+│   ├── db.sql
+│   ├── package-lock.json
 │   ├── package.json
-│   └── server.js           
+│   └── server.js
 ├── Frontend/
-│   ├── assets/icons/
-│   │   └── logo.png
-│   ├── dashboard.html      
-│   ├── index.html          
+│   ├── assets/
+│   │   ├── icons/
+│   │   │   ├── Fondo.jpeg
+│   │   │   └── logo.png
+│   │   └── js/
+│   │       ├── fidelidad.js
+│   │       └── xlsx.full.min.js
+│   ├── dashboard.html
+│   ├── index.html
 │   ├── manifest.json
-│   ├── sw.js               
+│   ├── sw.js
 │   └── vercel.json
 ├── .gitignore
 └── README.md
